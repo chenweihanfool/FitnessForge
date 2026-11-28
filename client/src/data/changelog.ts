@@ -6,6 +6,14 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v3.43",
+    date: "2026-11-28",
+    title: "步數加成門檻間距放寬到 ±20%",
+    items: [
+      "步數很穩定時三條門檻原本只差 ±10%（例如 5,600／6,200／6,800），日均差兩三百步加成就差好幾分；改成 0 分門檻最高為中位數的 80%、滿分門檻最低為中位數的 120%，分數不再隨小波動大起大落",
+    ],
+  },
+  {
     version: "v3.42",
     date: "2026-11-28",
     title: "新增單項運動統計頁",

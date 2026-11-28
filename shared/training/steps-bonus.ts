@@ -90,8 +90,8 @@ export function computeStepThresholds(pastDailyAvgs: number[]): StepThresholds {
   }
   const sorted = [...sample].sort((a, b) => a - b);
   const target = Math.min(TARGET_MAX, Math.max(TARGET_MIN, percentile(sorted, 0.5)));
-  const floor = Math.min(percentile(sorted, 0.25), target * 0.9);
-  const full = Math.max(percentile(sorted, 0.8), target * 1.1);
+  const floor = Math.min(percentile(sorted, 0.25), target * 0.8);
+  const full = Math.max(percentile(sorted, 0.8), target * 1.2);
   return {
     floor: roundTo100(floor),
     target: roundTo100(target),

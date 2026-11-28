@@ -35,9 +35,9 @@ test("target 夾在 4000～15000", () => {
 
 test("floor／full 與 target 的間距修正", () => {
   const t = computeStepThresholds([8000, 8000, 8000, 8000, 8000]);
-  assert.equal(t.floor, 7200); // 8000*0.9
+  assert.equal(t.floor, 6400); // 8000*0.8
   assert.equal(t.target, 8000);
-  assert.equal(t.full, 8800); // 8000*1.1
+  assert.equal(t.full, 9600); // 8000*1.2
 });
 
 test("points 邊界與中點", () => {
