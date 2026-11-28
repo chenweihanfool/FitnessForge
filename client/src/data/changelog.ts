@@ -6,6 +6,18 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v3.42",
+    date: "2026-11-28",
+    title: "新增單項運動統計頁",
+    items: [
+      "每個運動項目有自己的統計頁（運動管理卡片的「統計」按鈕，或歷史軌跡對話框底部「查看完整統計 →」）",
+      "摘要：總訓練日數、近 4 週頻率（跟前 4 週比較）、平均間隔天數、距上次幾天、近 4 週強度變化、最佳紀錄",
+      "圖表：每週訓練頻率（附近 12 週平均線）、強度趨勢（1RM／負重／數值，破紀錄的點另外標色，附容量）、星期分布",
+      "完整歷史紀錄表（每頁 20 筆），可切換 3 個月／6 個月／1 年／全部",
+      "新增 /api/training/exercise-detail/:exerciseId",
+    ],
+  },
+  {
     version: "v3.41",
     date: "2026-11-28",
     title: "步數加成改成依近 12 週步數的動態門檻",
