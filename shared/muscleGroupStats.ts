@@ -203,6 +203,8 @@ export function computeCoverageScore(compositesInChartOrder: number[]): number |
 // activityComposite 是「本週活動量 ÷ 歷史平均活動量」的達成率（0-100+），呼叫端
 // 自行算好傳入；這裡封頂在 100（活動量再超標也不會多拿加成，因為它終究只是
 // 加成不是本體，跟其他 9 軸可以衝到 150% 不同）。
+// 已不用於覆蓋分數（改用 applyActivityBonusPoints＋shared/training/steps-bonus.ts 的動態門檻），
+// 保留僅為相容。
 export function applyActivityBonus(
   coverageScore: number | null,
   activityComposite: number,
@@ -212,4 +214,13 @@ export function applyActivityBonus(
   const bonusPoints = Math.round((cappedComposite / 100) * capPoints);
   const adjustedCoverage = coverageScore === null ? null : coverageScore + bonusPoints;
   return { adjustedCoverage, bonusPoints };
+}
+
+// 動態門檻版：呼叫端（見 shared/training/steps-bonus.ts）已算好 0–10 的加成點數。
+export function applyActivityBonusPoints(
+  coverage: number | null,
+  points: number,
+): { adjustedCoverage: number | null; bonusPoints: number } {
+  const bonusPoints = Math.max(0, Math.min(10, Math.round(points)));
+  return { adjustedCoverage: coverage === null ? null : coverage + bonusPoints, bonusPoints };
 }
