@@ -3,7 +3,7 @@ import { displayLabel } from "../labels";
 import {
   RADAR_AXIS_NAMES,
   accumulateMuscleTotals,
-  applyActivityBonus,
+  applyActivityBonusPoints,
   computeBalanceScore,
   computeCoverageScore,
   computeMuscleCompositeScore,
@@ -15,6 +15,7 @@ import { computeExerciseStats, type StatsMetric } from "./exercise-stats";
 import { computeMilestones, DISCIPLINE_DAYS, type MilestoneResult } from "./milestones";
 import { MUSCLE_FIELDS, countsAsTraining } from "./recovery";
 import { computeStreak, type StreakResult } from "./streak";
+import { evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "./steps-bonus";
 import { dayIndexToKey, taipeiDayIndex } from "./time";
 
 // 週報告：把一週的訓練整理成指標、每日分布、肌群變化、個人紀錄與文字觀察。
@@ -128,6 +129,8 @@ export interface WeeklyReport {
   balance: number | null;
   coverage: number | null;
   activityBonus: number;
+  /** 活動量加成明細（動態門檻）；沒有步數運動時為預設門檻、0 分 */
+  activityBonusDetail: StepsBonusDetail;
   acwr: {
     ratio: number | null;
     zone: AcwrZone;
@@ -248,7 +251,6 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   };
 
   const careerAvgTotal = avg(allWeeks.map((w) => scoreOf(w).total));
-  const careerAvgActivity = avg(allWeeks.map((w) => scoreOf(w).activity));
   const rank = [...allWeeks].sort((a, b) => scoreOf(b).total - scoreOf(a).total).indexOf(week) + 1;
 
   // ── 肌群 ────────────────────────────────────────────────────────────────
@@ -295,9 +297,14 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   const balance = computeBalanceScore(
     muscles.map((m) => ({ name: m.name, composite: m.composite, hasVolumeHistory: avgVolumeOf(m.name) > 0 })),
   );
-  const { adjustedCoverage: coverage, bonusPoints: activityBonus } = applyActivityBonus(
+  const stepsExerciseId = input.exercises.find((e) => e.name === STEPS_EXERCISE_NAME)?.id;
+  const stepsBonus = evaluateStepsBonus(
+    stepsExerciseId ? weeklyDailySteps(input.entries, stepsExerciseId) : new Map<number, number>(),
+    week,
+  );
+  const { adjustedCoverage: coverage, bonusPoints: activityBonus } = applyActivityBonusPoints(
     computeCoverageScore(muscles.map((m) => m.composite)),
-    careerAvgActivity > 0 ? (score.activity / careerAvgActivity) * 100 : 0,
+    stepsBonus.points,
   );
 
   const milestones = computeMilestones({
@@ -470,6 +477,7 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
     balance,
     coverage,
     activityBonus,
+    activityBonusDetail: toStepsBonusDetail(stepsBonus),
     acwr: {
       ratio: acwrResult.ratio,
       zone: acwrResult.zone,

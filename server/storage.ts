@@ -22,9 +22,11 @@ import { eq, and, gte, lte, lt, ne, desc, sql, sum, count, isNull } from "drizzl
 import { Pool } from "pg";
 import { calculateBaseline, splitBaselineByCategory } from "@shared/baseline";
 import { displayLabel } from "@shared/labels";
-import { accumulateMuscleTotals, computeMuscleCompositeScore, computeBalanceScore, computeCoverageScore, applyActivityBonus } from "@shared/muscleGroupStats";
+import { accumulateMuscleTotals, computeMuscleCompositeScore, computeBalanceScore, computeCoverageScore, applyActivityBonusPoints } from "@shared/muscleGroupStats";
 import { computeMilestones } from "@shared/training/milestones";
 import { buildMuscleHistory, type MuscleHistory } from "@shared/training/muscle-history";
+import { evaluateRollingStepsBonus, evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "@shared/training/steps-bonus";
+import { taipeiDayIndex } from "@shared/training/time";
 import { buildWeeklyReport, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
 
 
@@ -194,6 +196,8 @@ export interface IStorage {
     }>;
   }>;
   getWeeklyReport(weekStart?: string): Promise<WeeklyReport>;
+  // 步數活動量加成（動態門檻，依近 12 週日均步數）；weekly=true 為本週，rolling 版本週沒資料時退用上週
+  getStepsBonus(): Promise<StepsBonusDetail>;
   getMuscleHistory(): Promise<MuscleHistory>;
   getCareerOverview(): Promise<{
     weeks: Array<{
@@ -303,6 +307,7 @@ export interface IStorage {
     balanceScore: number | null;
     coverageScore: number | null;
     activityBonusPoints: number;
+    activityBonusDetail: StepsBonusDetail;
     workoutDays: Array<{ date: string; entries: number; exercises: string[] }>;
   }>;
 }
@@ -1659,6 +1664,20 @@ export class DbStorage implements IStorage {
     return tempDate.getUTCFullYear();
   }
 
+  // 每週日均步數序列（key＝台北週一 dayIndex）；手動優先於自動
+  private async getStepsSeries(): Promise<Map<number, number>> {
+    const [entries, exerciseList] = await Promise.all([this.getWorkoutEntries(), this.getExercises()]);
+    const stepsExercise = exerciseList.find((e) => e.name === "每周平均步数");
+    return stepsExercise ? weeklyDailySteps(entries, stepsExercise.id) : new Map<number, number>();
+  }
+
+  async getStepsBonus(): Promise<StepsBonusDetail> {
+    const series = await this.getStepsSeries();
+    const todayIdx = taipeiDayIndex(new Date());
+    const thisWeekIdx = todayIdx - ((todayIdx + 3) % 7);
+    return toStepsBonusDetail(evaluateStepsBonus(series, thisWeekIdx));
+  }
+
   async getWeeklyReport(weekStart?: string) {
     const [entries, exerciseList, settings] = await Promise.all([
       this.getWorkoutEntries(),
@@ -2506,11 +2525,12 @@ export class DbStorage implements IStorage {
     // 不是另外發明一次；ranking 這裡本來就有 getPublicSummary() 自己
     // Promise.all 抓的 averageActivityValue／currentWeek.activityValue，不用
     // 再多查一次。
-    const activityComposite = ranking.averageActivityValue > 0
-      ? (ranking.currentWeek.activityValue / ranking.averageActivityValue) * 100
-      : 0;
+    const stepsSeries = await this.getStepsSeries();
+    const todayIdx = taipeiDayIndex(now);
+    const thisWeekIdx = todayIdx - ((todayIdx + 3) % 7);
+    const stepsBonus = evaluateStepsBonus(stepsSeries, thisWeekIdx);
     const { adjustedCoverage: coverageScore, bonusPoints: activityBonusPoints } =
-      applyActivityBonus(rawCoverageScore, activityComposite);
+      applyActivityBonusPoints(rawCoverageScore, stepsBonus.points);
 
     // 過去 7 天滾動窗口版——不需要 weekProgress 縮放，窗口本身天天都是完整
     // 一週的量，跟 ranking.averageWeeklyValue（歷史每週平均）直接一比一比較
@@ -2538,11 +2558,10 @@ export class DbStorage implements IStorage {
     });
     const trailingBalanceScore = computeBalanceScore(balanceComposites);
     const rawTrailingCoverageScore = computeCoverageScore(trailingComposites.map(c => c.composite));
-    const trailingActivityComposite = ranking.averageActivityValue > 0
-      ? (trailingOverall.activityValue / ranking.averageActivityValue) * 100
-      : 0;
+    // 滾動窗口：本週沒有步數紀錄時改用上週，避免週一一早分數掉光
+    const trailingStepsBonus = evaluateRollingStepsBonus(stepsSeries, thisWeekIdx);
     const { adjustedCoverage: trailingCoverageScore } =
-      applyActivityBonus(rawTrailingCoverageScore, trailingActivityComposite);
+      applyActivityBonusPoints(rawTrailingCoverageScore, trailingStepsBonus.points);
 
     // 訓練量分：過去 7 天總量相對於個人歷史平均週分數，100 = 過去 7 天的訓練
     // 量跟平常水準打平。
@@ -2583,6 +2602,7 @@ export class DbStorage implements IStorage {
       // 「覆蓋 X%（含活動量 +Y%）」badge 同一份資訊，Aiportal 顯示時也要
       // 標出來，不是只送調整後的 coverageScore 讓人以為那是純肌群數字。
       activityBonusPoints,
+      activityBonusDetail: toStepsBonusDetail(stepsBonus),
       workoutDays: await this.getWorkoutDays(now),
       // 上一個完整週的週報摘要，給 Aiportal 身體頁
       weeklyReport: summarizeWeeklyReport(await this.getWeeklyReport()),

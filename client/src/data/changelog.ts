@@ -6,6 +6,17 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v3.41",
+    date: "2026-11-28",
+    title: "步數加成改成依近 12 週步數的動態門檻",
+    items: [
+      "覆蓋分數的活動量加成不再幾乎每週都 +10%：改用你自己近 12 週的日均步數決定門檻，低於 P25 拿 0、跟平常持平（中位數）+5%、超過近期 80% 的週（P80）才 +10%，中間線性給分",
+      "門檻防護：中位數門檻限制在 4,000～15,000 步，三條門檻至少差 10%；步數紀錄未滿 4 週時暫用預設 5,000／7,500／10,000 步",
+      "首頁雷達說明與週報告雷達都會寫出本週日均步數與三條門檻；滾動窗口在本週還沒有步數時沿用上週",
+      "新增 /api/stats/steps-bonus；/api/public/summary 與週報告新增 activityBonusDetail（原有欄位不變）",
+    ],
+  },
+  {
     version: "v3.40",
     date: "2026-11-08",
     title: "預填上次的遞增樣板不再變成逐組自訂",

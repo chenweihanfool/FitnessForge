@@ -6,7 +6,7 @@ import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, Responsi
 import type { Exercise, RankingData } from "@shared/schema";
 import {
   RADAR_AXIS_AVG_KEYS,
-  applyActivityBonus,
+  applyActivityBonusPoints,
   computeBalanceScore,
   computeCoverageScore,
   computeMuscleCompositeScore,
@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScaleProgressBar } from "@/components/scale-progress-bar";
 import type { MuscleGroupAverages, MuscleGroupWeeklyStats } from "./types";
 import { displayLabel } from "@shared/labels";
+import type { StepsBonusDetail } from "@shared/training/steps-bonus";
 
 // 首頁的本週肌群雷達圖；點標題展開各肌群明細。
 export function MuscleRadarCard() {
@@ -25,6 +26,7 @@ export function MuscleRadarCard() {
   const handleAddEntry = (exerciseId: string) => setLocation(`/entries?addExercise=${exerciseId}`);
 
   const { data: rankingData } = useQuery<RankingData>({ queryKey: ["/api/stats/ranking"] });
+  const { data: stepsBonus } = useQuery<StepsBonusDetail>({ queryKey: ["/api/stats/steps-bonus"] });
   const { data: exercises } = useQuery<Exercise[]>({ queryKey: ["/api/exercises"] });
   const { data: muscleGroupStats, isLoading: muscleGroupLoading } = useQuery<MuscleGroupWeeklyStats>({
     queryKey: ["/api/stats/muscle-group-weekly"],
@@ -77,14 +79,16 @@ export function MuscleRadarCard() {
         const rawCoverageScore = computeCoverageScore(radarData.map(d => d.pct));
 
         // 活動量（例如步數）不當成獨立軸放進雷達圖——沒有「肌群」的同儕關係，
-        // 改成幫覆蓋分數加成（封頂 +10%），且必須顯示加成來源，見
-        // @shared/muscleGroupStats 的 applyActivityBonus 說明
-        const activityAvg = rankingData?.averageActivityValue ?? 0;
-        const activityComposite = activityAvg > 0
-          ? ((rankingData?.currentWeek?.activityValue ?? 0) / activityAvg) * 100
-          : 0;
+        // 改成幫覆蓋分數加成（0～10%，依近 12 週步數的動態門檻），且必須顯示
+        // 加成來源，見 @shared/training/steps-bonus
         const { adjustedCoverage: coverageScore, bonusPoints: activityBonusPoints } =
-          applyActivityBonus(rawCoverageScore, activityComposite);
+          applyActivityBonusPoints(rawCoverageScore, stepsBonus?.points ?? 0);
+        const fmt = (n: number) => n.toLocaleString("en-US");
+        const stepsHelp = stepsBonus
+          ? stepsBonus.mode === "default"
+            ? "步數紀錄未滿 4 週，暫用預設門檻 5,000／7,500／10,000 步"
+            : `活動量加成依你近 12 週步數動態決定：日均低於 ${fmt(stepsBonus.floor)} 步 0 分、${fmt(stepsBonus.target)} 步 +5%、${fmt(stepsBonus.full)} 步以上 +10%（本週日均 ${stepsBonus.dailyAvg === null ? "—" : fmt(stepsBonus.dailyAvg)} 步）`
+          : null;
 
         return (
           <>
@@ -140,7 +144,10 @@ export function MuscleRadarCard() {
                     <p className="mt-0.5">均衡度 = 最弱 2 個肌群複合分平均 ÷ 最強肌群複合分，數字越低代表落差越大</p>
                   )}
                   {coverageScore !== null && (
-                    <p className="mt-0.5">覆蓋 = 雷達圖多邊形面積 ÷ 每軸都達 100% 時的面積，數字越高代表整體訓練量越飽滿；活動量（如步數）達成率另外加成，封頂 +10%</p>
+                    <p className="mt-0.5">覆蓋 = 雷達圖多邊形面積 ÷ 每軸都達 100% 時的面積，數字越高代表整體訓練量越飽滿</p>
+                  )}
+                  {coverageScore !== null && stepsHelp && (
+                    <p className="mt-0.5" data-testid="text-steps-bonus-help">{stepsHelp}</p>
                   )}
                 </details>
               </CardHeader>

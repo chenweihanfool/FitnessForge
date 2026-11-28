@@ -14,6 +14,16 @@ export function registerStatsRoutes(app: Express) {
     }
   });
 
+  // 本週步數活動量加成（動態門檻）
+  app.get("/api/stats/steps-bonus", async (_req, res) => {
+    try {
+      res.json(await storage.getStepsBonus());
+    } catch (error) {
+      console.error("取得步數加成失敗:", error);
+      res.status(500).json({ error: "取得步數加成失敗" });
+    }
+  });
+
   // 获取排名详情（前后2名）
   app.get("/api/stats/ranking-detail", async (req, res) => {
     try {

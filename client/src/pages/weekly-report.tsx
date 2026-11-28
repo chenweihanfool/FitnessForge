@@ -83,6 +83,13 @@ function Tile({ label, value, unit, foot, testId }: { label: string; value: stri
   );
 }
 
+function stepsBonusNote(d?: WeeklyReport["activityBonusDetail"]): string {
+  if (!d) return "";
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  if (d.mode === "default") return "。步數紀錄未滿 4 週，暫用預設門檻 5,000／7,500／10,000 步";
+  return `。活動量加成門檻：日均低於 ${fmt(d.floor)} 步 0 分、${fmt(d.target)} 步 +5%、${fmt(d.full)} 步以上 +10%（該週日均 ${d.dailyAvg === null ? "—" : fmt(d.dailyAvg)} 步）`;
+}
+
 function Panel({ title, sub, className = "", children, testId }: { title: string; sub?: string; className?: string; children: ReactNode; testId?: string }) {
   return (
     <Card className={`min-w-0 ${className}`} data-testid={testId}>
@@ -425,7 +432,7 @@ export default function WeeklyReportPage() {
                 ))}
               </div>
             </Panel>
-            <Panel title="肌群雷達" sub={`這週 vs 前 4 週平均。均衡度 ${report.balance ?? "—"}%、覆蓋 ${report.coverage ?? "—"}%${report.activityBonus > 0 ? `（含活動量 +${report.activityBonus}%）` : ""}`} className="xl:col-span-2" testId="panel-radar">
+            <Panel title="肌群雷達" sub={`這週 vs 前 4 週平均。均衡度 ${report.balance ?? "—"}%、覆蓋 ${report.coverage ?? "—"}%${report.activityBonus > 0 ? `（含活動量 +${report.activityBonus}%）` : ""}${stepsBonusNote(report.activityBonusDetail)}`} className="xl:col-span-2" testId="panel-radar">
               <MuscleRadar report={report} />
             </Panel>
           </div>
