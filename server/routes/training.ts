@@ -2,6 +2,7 @@ import { Router } from "express";
 import { storage } from "../storage";
 import { computeAcwr } from "@shared/training/acwr";
 import { computeExerciseStats } from "@shared/training/exercise-stats";
+import { computeExerciseDetail } from "@shared/training/exercise-detail";
 import { computeRecoveryOverview, countsAsTraining } from "@shared/training/recovery";
 
 // 訓練負荷相關 API（ACWR 疲勞風險、久未訓練/肌群恢復、單項運動歷史指標）。
@@ -34,5 +35,17 @@ trainingRouter.get("/exercise-stats/:exerciseId", async (req, res) => {
   } catch (error) {
     console.error("計算運動統計失敗:", error);
     res.status(500).json({ error: "計算運動統計失敗" });
+  }
+});
+
+trainingRouter.get("/exercise-detail/:exerciseId", async (req, res) => {
+  try {
+    const exercise = await storage.getExercise(req.params.exerciseId);
+    if (!exercise) return res.status(404).json({ error: "運動不存在" });
+    const entries = (await storage.getWorkoutEntries()).filter((e) => e.exerciseId === exercise.id);
+    res.json(computeExerciseDetail(exercise, entries));
+  } catch (error) {
+    console.error("計算運動詳細統計失敗:", error);
+    res.status(500).json({ error: "計算運動詳細統計失敗" });
   }
 });
