@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Exercise, InsertExercise, insertExerciseSchema } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Plus, Dumbbell, Trash2, Pencil, Filter, LineChart } from "lucide-react";
+import { Plus, Dumbbell, Trash2, Pencil, Filter, LineChart, BarChart3 } from "lucide-react";
 import { IntensityOverview } from "@/components/training/intensity-overview";
 import { ExerciseHistoryDialog } from "@/components/training/exercise-history-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,6 +64,7 @@ export default function Exercises() {
   const [historyExercise, setHistoryExercise] = useState<Exercise | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const { data: exercises, isLoading } = useQuery<Exercise[]>({
     queryKey: ["/api/exercises"],
@@ -530,6 +532,15 @@ export default function Exercises() {
                       data-testid={`button-history-${exercise.id}`}
                     >
                       <LineChart className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setLocation(`/exercises/${exercise.id}/stats`)}
+                      aria-label="統計"
+                      data-testid={`button-stats-${exercise.id}`}
+                    >
+                      <BarChart3 className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"
