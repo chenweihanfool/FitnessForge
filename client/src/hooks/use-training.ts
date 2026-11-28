@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AcwrResult } from "@shared/training/acwr";
 import type { ExerciseStats } from "@shared/training/exercise-stats";
+import type { ExerciseDetail } from "@shared/training/exercise-detail";
 import type { RecoveryOverview } from "@shared/training/recovery";
 
 export type TrainingOverview = { acwr: AcwrResult; recovery: RecoveryOverview };
@@ -17,6 +18,14 @@ export function useTrainingOverview(options?: { enabled?: boolean }) {
 export function useExerciseStats(exerciseId: string | undefined) {
   return useQuery<ExerciseStats>({
     queryKey: ["/api/training/exercise-stats", exerciseId],
+    enabled: !!exerciseId,
+  });
+}
+
+// 單項運動的完整詳細統計（頻率、週分布、強度變化），用於 /exercises/:id/stats 頁面。
+export function useExerciseDetail(exerciseId: string | undefined) {
+  return useQuery<ExerciseDetail>({
+    queryKey: ["/api/training/exercise-detail", exerciseId],
     enabled: !!exerciseId,
   });
 }
