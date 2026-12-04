@@ -14,6 +14,9 @@ export const changelog: ChangelogEntry[] = [
       "每週分數直接沿用週報告的算法；一週歸屬於該週週四所在的月／季，跨月的週不會被拆開或重複計算",
       "列出期間內的破紀錄項目、主力項目與文字觀察；點某一週可直接開該週週報告",
       "新增 /api/stats/period-report；/api/public/summary 新增 monthlyReview、quarterlyReview（最近一個已結束的月與季，原有欄位不變），不新增任何推播",
+    ],
+  },
+  {
     version: "v3.44",
     date: "2026-12-04",
     title: "單項統計頁加估算 1RM 趨勢與停滯提示",
