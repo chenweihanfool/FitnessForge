@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { parsePeriodKey } from "@shared/training/period-report";
 import { storage } from "../storage";
 
 export function registerStatsRoutes(app: Express) {
@@ -178,6 +179,23 @@ export function registerStatsRoutes(app: Express) {
     } catch (error) {
       console.error("產生週報告失敗:", error);
       res.status(500).json({ error: "產生週報告失敗" });
+    }
+  });
+
+  // 月／季回顧；沒帶 key 就給最近一個已結束的期間
+  app.get("/api/stats/period-report", async (req, res) => {
+    try {
+      const { type, key } = req.query;
+      if (type !== "month" && type !== "quarter") {
+        return res.status(400).json({ error: "type 必須是 month 或 quarter" });
+      }
+      if (key !== undefined && (typeof key !== "string" || !parsePeriodKey(type, key))) {
+        return res.status(400).json({ error: type === "month" ? "key 必須是 YYYY-MM" : "key 必須是 YYYY-Qn" });
+      }
+      res.json(await storage.getPeriodReport(type, key as string | undefined));
+    } catch (error) {
+      console.error("產生月／季回顧失敗:", error);
+      res.status(500).json({ error: "產生月／季回顧失敗" });
     }
   });
 

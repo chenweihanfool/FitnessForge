@@ -18,7 +18,7 @@ import {
 import type { Exercise } from "@shared/schema";
 import { displayLabel } from "@shared/labels";
 import { taipeiDayIndex } from "@shared/training/time";
-import type { ExerciseDetail, ExerciseDetailWeek } from "@shared/training/exercise-detail";
+import type { ExerciseDetail, ExerciseDetailWeek, ExerciseE1rmWeek } from "@shared/training/exercise-detail";
 import { useExerciseDetail } from "@/hooks/use-training";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,30 @@ function IntensityChart({ data, unit }: { data: HistoryPoint[]; unit: string }) 
   );
 }
 
+function E1rmTrendChart({ data }: { data: ExerciseE1rmWeek[] }) {
+  const Tip = makeChartTooltip<ExerciseE1rmWeek>((w) => ({
+    title: `${formatDateWithYear(w.weekStart)} 當週`,
+    rows: [
+      { label: "週最佳", value: w.best == null ? "—" : `${fmt(w.best)} kg` },
+      { label: "近 12 週最佳", value: w.rollingBest == null ? "—" : `${fmt(w.rollingBest)} kg` },
+    ],
+  }));
+  return (
+    <div className="h-56" role="img" aria-label="估算 1RM 趨勢">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+          <XAxis dataKey="weekStart" tickFormatter={shortDate} fontSize={12} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" minTickGap={28} />
+          <YAxis unit=" kg" fontSize={12} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" domain={["auto", "auto"]} />
+          <Tooltip content={Tip} />
+          <Line dataKey="best" name="週最佳" stroke={STRENGTH} strokeWidth={2} connectNulls dot={{ r: 2, fill: STRENGTH, strokeWidth: 0 }} />
+          <Line dataKey="rollingBest" name="近 12 週最佳" stroke={CARDIO} strokeWidth={2} strokeDasharray="5 4" dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 function WeekdayChart({ counts }: { counts: number[] }) {
   const data = counts.map((count, i) => ({ name: WEEKDAYS[i], count }));
   const Tip = makeChartTooltip<(typeof data)[number]>((d) => ({
@@ -255,7 +279,7 @@ export default function ExerciseStatsPage() {
     );
   }
 
-  const { stats, summary, weekly, intensity, entries } = detail;
+  const { stats, summary, weekly, intensity, entries, e1rmTrend, plateau } = detail;
   const name = exercise ? displayLabel(exercise.name) : id ?? "運動統計";
   const category = exercise?.category ? displayLabel(exercise.category) : null;
   const unit = stats.unit;
@@ -327,6 +351,19 @@ export default function ExerciseStatsPage() {
         </Card>
       ) : (
         <>
+          {plateau.status === "plateau" && plateau.lastImprovedWeek && plateau.referenceBest != null && (
+            <Card data-testid="plateau-alert" className="border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-950/30">
+              <CardContent className="p-4 text-sm">
+                <p className="font-medium">估算 1RM 停滯</p>
+                <p className="mt-1 text-muted-foreground">
+                  已連續 {plateau.stalledWeeks} 個有練的週，估算 1RM 沒超過 {formatDateWithYear(plateau.lastImprovedWeek)} 那週的{" "}
+                  {fmt(plateau.referenceBest)} kg
+                  {plateau.recentBest != null ? `（最近最佳 ${fmt(plateau.recentBest)} kg）` : ""}。可以考慮換菜單：換動作變化、改次數區間或調整組數。
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <SummaryCard testId="summary-card-total-days" label="總訓練日數" value={String(summary.sessionCount)} unit="天"
               foot={summary.lastDate ? `上次 ${formatDateWithYear(summary.lastDate)}` : "—"} />
@@ -341,6 +378,29 @@ export default function ExerciseStatsPage() {
             <SummaryCard testId="summary-card-best" label={`最佳紀錄（${metricLabel}）`} value={bestRecord ? fmt(bestRecord.amount) : "—"} unit={bestRecord ? metricUnit : undefined}
               foot={bestRecord ? formatDateWithYear(bestRecord.date) : "—"} />
           </div>
+
+          {plateau.status !== "not-applicable" && (
+            <Panel testId="e1rm-trend-card" title="估算 1RM 趨勢" sub="每週最佳（實線）與近 12 週滾動最佳（虛線）。">
+              {e1rmTrend.length ? (
+                <E1rmTrendChart data={e1rmTrend} />
+              ) : (
+                <p className="py-8 text-center text-sm text-muted-foreground">還沒有可估算的紀錄。</p>
+              )}
+              {plateau.status === "progressing" && plateau.lastImprovedWeek && (
+                <p data-testid="e1rm-progress-note" className="text-xs text-muted-foreground">
+                  最近一次進步：{formatDateWithYear(plateau.lastImprovedWeek)} 那週
+                </p>
+              )}
+              {plateau.status === "insufficient" && (
+                <p data-testid="e1rm-insufficient-note" className="text-xs text-muted-foreground">
+                  資料還不夠判斷進步或停滯
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Epley 公式：1RM ≈ 重量 × (1 + 次數 ÷ 30)，單組超過 20 下不估算；力量項目的重量是動作強度＋外加負重。
+              </p>
+            </Panel>
+          )}
 
           <Panel testId="chart-frequency" title="訓練頻率" sub={`每週訓練日數；虛線是近 12 週平均 ${fmt(Math.round(weeklyAverage * 10) / 10)} 天。`}>
             {rangeWeekly.length ? <FrequencyChart data={rangeWeekly} average={weeklyAverage} /> : <p className="py-8 text-center text-sm text-muted-foreground">此區間沒有紀錄。</p>}

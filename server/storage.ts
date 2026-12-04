@@ -28,6 +28,7 @@ import { buildMuscleHistory, type MuscleHistory } from "@shared/training/muscle-
 import { evaluateRollingStepsBonus, evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "@shared/training/steps-bonus";
 import { taipeiDayIndex } from "@shared/training/time";
 import { buildWeeklyReport, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
+import { buildPeriodReport, summarizePeriodReport, type PeriodReport, type PeriodType } from "@shared/training/period-report";
 
 
 // importExercises 的實作邏輯跟用哪個 storage 實作無關——只透過
@@ -198,6 +199,7 @@ export interface IStorage {
     }>;
   }>;
   getWeeklyReport(weekStart?: string): Promise<WeeklyReport>;
+  getPeriodReport(type: PeriodType, key?: string): Promise<PeriodReport>;
   // 步數活動量加成（動態門檻，依近 12 週日均步數）；weekly=true 為本週，rolling 版本週沒資料時退用上週
   getStepsBonus(): Promise<StepsBonusDetail>;
   getMuscleHistory(): Promise<MuscleHistory>;
@@ -1716,6 +1718,25 @@ export class DbStorage implements IStorage {
     });
   }
 
+  async getPeriodReport(type: PeriodType, key?: string) {
+    const [entries, exerciseList, settings] = await Promise.all([
+      this.getWorkoutEntries(),
+      this.getExercises(),
+      this.getAllUserSettings(),
+    ]);
+    return buildPeriodReport({
+      entries,
+      exercises: exerciseList,
+      weights: {
+        strength: parseFloat(settings['strengthWeight'] ?? '50'),
+        cardio: parseFloat(settings['cardioWeight'] ?? '30'),
+        activity: parseFloat(settings['activityWeight'] ?? '20'),
+      },
+      type,
+      key,
+    });
+  }
+
   async getMuscleHistory() {
     return buildMuscleHistory(await this.getWorkoutEntries());
   }
@@ -2626,6 +2647,9 @@ export class DbStorage implements IStorage {
       workoutDays: await this.getWorkoutDays(now),
       // 上一個完整週的週報摘要，給 Aiportal 身體頁
       weeklyReport: summarizeWeeklyReport(await this.getWeeklyReport()),
+      // 最近一個已結束的月份／季度回顧摘要
+      monthlyReview: summarizePeriodReport(await this.getPeriodReport("month")),
+      quarterlyReview: summarizePeriodReport(await this.getPeriodReport("quarter")),
     };
   }
 }
