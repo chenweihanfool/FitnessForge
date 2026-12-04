@@ -68,3 +68,36 @@ export function detectProgression(rows: SetRow[]): ProgressionParams | null {
   }
   return { startWeight: rows[0].weight, increment: dw, numSets: rows.length, repsPerSet: rows[0].reps, repsDecrement: dr };
 }
+
+/** 上次同一動作的資料（新增一組時帶入用） */
+export interface LastSetsHint {
+  /** 上次的逐組明細（遞增/自訂樣板才有） */
+  setDetails: SetRow[] | null;
+  /** 上次每組次數（一般記錄的 value） */
+  reps: number | null;
+  /** 上次的外加負重（kg）；沒有就 0 */
+  externalLoad: number | null;
+}
+
+/**
+ * 逐組自訂按「新增一組」要帶入的值，優先順序：
+ *  1. 上次同一動作有逐組明細、而且有這一組（第 N 組）→ 照上次第 N 組的重量與次數
+ *  2. 這次已經有上一組（有填東西）→ 沿用上一組的重量與次數（通常下一組跟上一組一樣）
+ *  3. 上次是一般記錄 → 上次的外加負重 × 每組次數
+ *  4. 都沒有 → 空白
+ */
+export function nextSetRow(rows: SetRowInput[], last: LastSetsHint | null): SetRowInput {
+  const idx = rows.length;
+  const fromLast = last?.setDetails?.[idx];
+  if (fromLast) return { weight: fromLast.weight, reps: fromLast.reps };
+  const prev = rows[idx - 1];
+  if (prev && (prev.weight !== "" || prev.reps !== "")) return { weight: prev.weight, reps: prev.reps };
+  if (last?.reps && last.reps > 0) return { weight: last.externalLoad ?? 0, reps: last.reps };
+  return { weight: "", reps: "" };
+}
+
+/** 切到逐組自訂、表格還是空的時候的第一組：上次有明細就整份帶入，否則用 nextSetRow 的規則帶第一組 */
+export function initialCustomRows(last: LastSetsHint | null): SetRowInput[] {
+  if (last?.setDetails?.length) return last.setDetails.map((s) => ({ weight: s.weight, reps: s.reps }));
+  return [nextSetRow([], last)];
+}

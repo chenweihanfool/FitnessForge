@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { VersionHistoryDialog } from "@/components/version-history-dialog";
 import { QuickLogDialog } from "@/components/quick-log-dialog";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { OfflineSyncBadge } from "@/components/offline-sync-badge";
+import { RestTimerFloating } from "@/components/training/rest-timer";
 import { Plus, Home } from "lucide-react";
 import { changelog } from "@/data/changelog";
 import { useState } from "react";
@@ -101,6 +103,7 @@ function AppShell() {
               </button>
             </div>
             <div className="flex items-center gap-2">
+              <OfflineSyncBadge />
               <Button
                 size="icon"
                 variant="default"
@@ -119,6 +122,8 @@ function AppShell() {
           <MobileBottomNav onQuickAdd={() => setShowQuickLog(true)} />
         </div>
       </div>
+
+      <RestTimerFloating />
 
       <VersionHistoryDialog entries={changelog} open={showChangelog} onOpenChange={setShowChangelog} />
 

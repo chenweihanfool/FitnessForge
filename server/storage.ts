@@ -87,7 +87,9 @@ export interface IStorage {
   // 运动记录 CRUD
   getWorkoutEntries(): Promise<WorkoutEntryWithExercise[]>;
   getWorkoutEntry(id: string): Promise<WorkoutEntryWithExercise | undefined>;
-  createWorkoutEntry(entry: InsertWorkoutEntry): Promise<WorkoutEntry>;
+  createWorkoutEntry(entry: InsertWorkoutEntry, id?: string): Promise<WorkoutEntry>;
+  /** 帶前端 UUID 的冪等新增：同一個 id 已存在就回傳既有那筆（created=false），不重複寫入 */
+  createWorkoutEntryIdempotent(id: string, entry: InsertWorkoutEntry): Promise<{ entry: WorkoutEntry; created: boolean }>;
   updateWorkoutEntry(id: string, entry: InsertWorkoutEntry): Promise<WorkoutEntry | undefined>;
   deleteWorkoutEntry(id: string): Promise<boolean>;
 
@@ -497,7 +499,24 @@ export class DbStorage implements IStorage {
     return result[0] as WorkoutEntryWithExercise;
   }
 
-  async createWorkoutEntry(insertEntry: InsertWorkoutEntry): Promise<WorkoutEntry> {
+  async createWorkoutEntryIdempotent(id: string, insertEntry: InsertWorkoutEntry): Promise<{ entry: WorkoutEntry; created: boolean }> {
+    const findExisting = async () =>
+      (await this.db.select().from(workoutEntries).where(eq(workoutEntries.id, id)))[0];
+    const existing = await findExisting();
+    if (existing) return { entry: existing, created: false };
+    try {
+      return { entry: await this.createWorkoutEntry(insertEntry, id), created: true };
+    } catch (error) {
+      // 兩個重送同時抵達：後到的撞主鍵（23505），回傳先寫入的那筆
+      if ((error as { code?: string })?.code === "23505") {
+        const winner = await findExisting();
+        if (winner) return { entry: winner, created: false };
+      }
+      throw error;
+    }
+  }
+
+  async createWorkoutEntry(insertEntry: InsertWorkoutEntry, id?: string): Promise<WorkoutEntry> {
     const date = insertEntry.date ? new Date(insertEntry.date) : new Date();
     
     const exerciseResult = await this.db
@@ -524,6 +543,7 @@ export class DbStorage implements IStorage {
     const result = await this.db
       .insert(workoutEntries)
       .values({
+        ...(id ? { id } : {}),
         exerciseId: insertEntry.exerciseId,
         value: insertEntry.value,
         sets: insertEntry.sets ?? null,
