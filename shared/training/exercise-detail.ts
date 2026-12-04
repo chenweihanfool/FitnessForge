@@ -55,6 +55,26 @@ export interface ExerciseDetailWeek {
   bestMetric: number | null;
 }
 
+export interface ExerciseE1rmWeek {
+  weekStart: string;
+  /** 該週所有訓練日 e1rm 最大值（一位小數）；沒練或都沒估算值為 null */
+  best: number | null;
+  /** 含本週往回共 12 週（本週與前 11 週）內 best 的最大值；全為 null 時 null */
+  rollingBest: number | null;
+}
+
+export interface ExercisePlateau {
+  status: "progressing" | "plateau" | "insufficient" | "not-applicable";
+  /** 最近連續沒進步的「有練的週」數 */
+  stalledWeeks: number;
+  /** 最後一次進步那週的 best */
+  referenceBest: number | null;
+  /** 停滯那幾週裡的最大 best；stalledWeeks=0 為 null */
+  recentBest: number | null;
+  /** 最後一次進步那週的 weekStart */
+  lastImprovedWeek: string | null;
+}
+
 export interface ExerciseDetailIntensity {
   metricLast4w: number | null;
   metricPrev4w: number | null;
@@ -73,6 +93,10 @@ export interface ExerciseDetail {
   /** 長度 7，index 0＝週一 … 6＝週日 */
   weekday: number[];
   intensity: ExerciseDetailIntensity;
+  /** 每週估算 1RM 最佳與近 12 週滾動最佳；metric 不是 e1rm 時為空陣列 */
+  e1rmTrend: ExerciseE1rmWeek[];
+  /** 估算 1RM 停滯判斷；非 e1rm 指標為 not-applicable */
+  plateau: ExercisePlateau;
   /** 原始紀錄，由新到舊 */
   entries: ExerciseDetailEntry[];
 }
@@ -103,10 +127,11 @@ export function computeExerciseDetail(
   const avgIntervalDays =
     dayIndices.length >= 2 ? round1((last! - first!) / (dayIndices.length - 1)) : null;
 
+  const currentWeek = weekStartIndex(todayIdx);
+
   // 每週訓練日數、容量與最佳指標；從第一個訓練日那週到本週，沒練的週補 0
   const weekly: ExerciseDetailWeek[] = [];
   if (first !== null) {
-    const currentWeek = weekStartIndex(todayIdx);
     const byWeek = new Map<number, typeof history>();
     for (const h of history) {
       const week = weekStartIndex(h.day);
@@ -125,6 +150,33 @@ export function computeExerciseDetail(
       });
     }
   }
+
+  // 估算 1RM 趨勢：與 weekly 同樣的週序列；未來日期不算
+  const e1rmTrend: ExerciseE1rmWeek[] = [];
+  if (stats.metric === "e1rm" && first !== null) {
+    const bestE1rmByWeek = new Map<number, number>();
+    for (const h of history) {
+      if (h.e1rm == null) continue;
+      const week = weekStartIndex(h.day);
+      if (week > currentWeek) continue;
+      const prev = bestE1rmByWeek.get(week);
+      bestE1rmByWeek.set(week, prev == null ? h.e1rm : Math.max(prev, h.e1rm));
+    }
+    for (let week = weekStartIndex(first); week <= currentWeek; week += 7) {
+      const best = bestE1rmByWeek.get(week);
+      e1rmTrend.push({ weekStart: dayIndexToKey(week), best: best == null ? null : round1(best), rollingBest: null });
+    }
+    // 含本週往回 12 週（本週與前 11 週）的最佳
+    for (let i = 0; i < e1rmTrend.length; i++) {
+      let max: number | null = null;
+      for (let j = Math.max(0, i - 11); j <= i; j++) {
+        const b = e1rmTrend[j].best;
+        if (b != null && (max == null || b > max)) max = b;
+      }
+      e1rmTrend[i].rollingBest = max;
+    }
+  }
+  const plateau = computePlateau(e1rmTrend, stats.metric, currentWeek);
 
   // 各星期幾的訓練日數（台北時間）
   const weekday = [0, 0, 0, 0, 0, 0, 0];
@@ -187,6 +239,64 @@ export function computeExerciseDetail(
       volumePrev4w,
       volumeChangePct: changePct(volumeLast4w, volumePrev4w),
     },
+    e1rmTrend,
+    plateau,
     entries: detailEntries,
+  };
+}
+
+// 估算 1RM 停滯判斷。只看有練的週（best != null），依時間排序：
+// 1. 每個有練的週 w，prior＝在 w 之前、weekStart 距 w 不超過 12 週（w-84 天 <= weekStart < w）的有練的週。
+//    prior 為空算進步；否則 best(w) 嚴格大於 max(prior.best) 才算進步。
+// 2. stalledWeeks 從最近一個有練的週往回數連續沒進步的週，遇到進步的週就停；
+//    那個進步週的 best 與 weekStart 就是 referenceBest 與 lastImprovedWeek。
+// 3. 有練的週少於 5 週，或最近一個有練的週距本週超過 8 週（> 56 天）→ insufficient。
+// 4. 否則 stalledWeeks >= 4 為 plateau，不然 progressing。
+function computePlateau(
+  trend: ExerciseE1rmWeek[],
+  metric: ExerciseStats["metric"],
+  currentWeekIdx: number,
+): ExercisePlateau {
+  if (metric !== "e1rm") {
+    return { status: "not-applicable", stalledWeeks: 0, referenceBest: null, recentBest: null, lastImprovedWeek: null };
+  }
+
+  const trained = trend
+    .filter((w): w is ExerciseE1rmWeek & { best: number } => w.best != null)
+    .map((w) => ({ idx: keyToDayIndex(w.weekStart), best: w.best }));
+
+  const improvedAt: boolean[] = trained.map((w, i) => {
+    let priorMax: number | null = null;
+    for (let j = i - 1; j >= 0; j--) {
+      const p = trained[j];
+      if (p.idx < w.idx - 84) break; // 超過 12 週的舊紀錄不算
+      if (priorMax == null || p.best > priorMax) priorMax = p.best;
+    }
+    return priorMax == null || w.best > priorMax;
+  });
+
+  let stalledWeeks = 0;
+  let improvedIdx = -1;
+  for (let i = trained.length - 1; i >= 0; i--) {
+    if (improvedAt[i]) {
+      improvedIdx = i;
+      break;
+    }
+    stalledWeeks += 1;
+  }
+
+  const recentBest =
+    stalledWeeks > 0 ? Math.max(...trained.slice(trained.length - stalledWeeks).map((w) => w.best)) : null;
+  const lastTrained = trained.length ? trained[trained.length - 1] : null;
+
+  const insufficient = trained.length < 5 || (lastTrained != null && currentWeekIdx - lastTrained.idx > 56);
+  const status: ExercisePlateau["status"] = insufficient ? "insufficient" : stalledWeeks >= 4 ? "plateau" : "progressing";
+
+  return {
+    status,
+    stalledWeeks,
+    referenceBest: improvedIdx >= 0 ? trained[improvedIdx].best : null,
+    recentBest,
+    lastImprovedWeek: improvedIdx >= 0 ? dayIndexToKey(trained[improvedIdx].idx) : null,
   };
 }
