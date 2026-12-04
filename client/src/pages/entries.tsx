@@ -67,7 +67,7 @@ import {
 import { getTaipeiTime, toTaipeiTime } from "@/lib/timezone";
 import { calculateBaseline } from "@shared/baseline";
 import { toEntryPayload } from "@/lib/entry-payload";
-import { computeCustomSets, computeProgressiveSets, detectProgression, initialCustomRows, nextSetRow, validRows, type LastSetsHint, type SetRow } from "@/lib/set-template";
+import { computeCustomSets, computeProgressiveSets, detectProgression, clampSetCount, initialCustomRows, nextSetRow, validRows, type LastSetsHint, type SetRow } from "@/lib/set-template";
 import { submitEntry } from "@/lib/offline-sync";
 import { RestTimerPanel, readRestAutoStart, startRest } from "@/components/training/rest-timer";
 import { GuidedWorkout } from "@/components/training/guided-workout";
@@ -402,6 +402,7 @@ export default function Entries() {
         setDetails: exerciseStats.last.setDetails,
         reps: exerciseStats.last.value,
         externalLoad: typeof addedLoad === "number" && addedLoad > 0 ? addedLoad : (exerciseStats.last.externalLoad ?? 0),
+        sets: exerciseStats.last.loggedSets,
       }
     : null;
 
@@ -413,6 +414,12 @@ export default function Entries() {
         progStartWeight, Number(progIncrement) || 0, Number(progNumSets) || 0,
         Number(progRepsPerSet) || 1, Number(progRepsDecrement) || 0,
       );
+    }
+    // 不用樣板：照表單上的「次數 × 組數 ＋ 外加負重」展開（表單預設就是上次的內容，使用者改過就用改過的）
+    const value = Number(form.getValues('value'));
+    if (value > 0) {
+      const weight = typeof addedLoad === 'number' && addedLoad > 0 ? addedLoad : 0;
+      return Array.from({ length: clampSetCount(form.getValues('sets')) }, () => ({ weight, reps: value }));
     }
     return initialCustomRows(lastSetsHint);
   };

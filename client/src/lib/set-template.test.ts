@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeProgressiveSets, detectProgression, initialCustomRows, nextSetRow } from "./set-template";
+import { clampSetCount, computeProgressiveSets, detectProgression, initialCustomRows, nextSetRow } from "./set-template";
 
 test("次數被夾到 1 的遞增樣板仍認得出來（8→6→4→2→1）", () => {
   const rows = computeProgressiveSets(20, 10, 5, 8, 2);
@@ -53,4 +53,19 @@ test("切到逐組自訂：上次有明細就整份帶入，否則帶一組", ()
   ]);
   assert.deepEqual(initialCustomRows({ setDetails: null, reps: 8, externalLoad: 2.5 }), [{ weight: 2.5, reps: 8 }]);
   assert.deepEqual(initialCustomRows(null), [{ weight: "", reps: "" }]);
+});
+
+test("上次是一般記錄（7 下 × 3 組）→ 展開成 3 列，不是只有 1 列", () => {
+  assert.deepEqual(initialCustomRows({ setDetails: null, reps: 7, externalLoad: null, sets: 3 }), [
+    { weight: 0, reps: 7 },
+    { weight: 0, reps: 7 },
+    { weight: 0, reps: 7 },
+  ]);
+  assert.equal(initialCustomRows({ setDetails: null, reps: 7, externalLoad: 0, sets: 99 }).length, 10);
+  assert.equal(initialCustomRows({ setDetails: null, reps: 7, externalLoad: 0, sets: null }).length, 1);
+  assert.deepEqual(initialCustomRows({ setDetails: null, reps: null, externalLoad: null, sets: 3 }), [{ weight: "", reps: "" }]);
+});
+
+test("clampSetCount：1～10，沒填當 1", () => {
+  assert.deepEqual([clampSetCount(undefined), clampSetCount(0), clampSetCount(2.6), clampSetCount(20)], [1, 1, 3, 10]);
 });

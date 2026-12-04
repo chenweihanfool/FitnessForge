@@ -77,6 +77,8 @@ export interface LastSetsHint {
   reps: number | null;
   /** 上次的外加負重（kg）；沒有就 0 */
   externalLoad: number | null;
+  /** 上次的組數（一般記錄的 sets）；逐組帶入時照這個數量展開 */
+  sets?: number | null;
 }
 
 /**
@@ -96,8 +98,18 @@ export function nextSetRow(rows: SetRowInput[], last: LastSetsHint | null): SetR
   return { weight: "", reps: "" };
 }
 
-/** 切到逐組自訂、表格還是空的時候的第一組：上次有明細就整份帶入，否則用 nextSetRow 的規則帶第一組 */
+/**
+ * 切到逐組自訂（或開始跟練）、表格還是空的時候：上次有明細就整份帶入；
+ * 上次是一般記錄（例如 7 下 × 3 組）就照上次組數展開成 3 列，不是只帶 1 列。
+ */
 export function initialCustomRows(last: LastSetsHint | null): SetRowInput[] {
   if (last?.setDetails?.length) return last.setDetails.map((s) => ({ weight: s.weight, reps: s.reps }));
-  return [nextSetRow([], last)];
+  const first = nextSetRow([], last);
+  if (first.reps === "") return [first];
+  return Array.from({ length: clampSetCount(last?.sets) }, () => ({ ...first }));
+}
+
+/** 組數夾在 1～10，沒填當 1 */
+export function clampSetCount(n: number | null | undefined): number {
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(10, Math.max(1, Math.round(n))) : 1;
 }

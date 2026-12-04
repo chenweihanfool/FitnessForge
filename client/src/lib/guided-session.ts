@@ -87,10 +87,17 @@ export function finishRest(s: GuidedState): GuidedState {
   return { ...s, index: s.index + 1, phase: "ready" };
 }
 
-/** 加一組（接在最後）；如果已經全部做完，直接切到新的那組 */
+/**
+ * 加一組（接在最後）。已經全部做完時：剛做完一組，先進休息、休息完才到新的那組
+ * （跟一般組間一樣）；一組都還沒做過才直接切到新的那組。
+ */
 export function addSet(s: GuidedState, row: { weight: number; target: number }): GuidedState {
   const sets = [...s.sets, { weight: Math.max(0, row.weight), target: Math.max(1, row.target), actual: null }];
-  if (s.phase === "finished") return { ...s, sets, index: sets.length - 1, phase: "ready", startedAt: null };
+  if (s.phase === "finished") {
+    const justDidOne = s.sets[s.index]?.actual != null;
+    if (justDidOne) return { ...s, sets, phase: "rest", startedAt: null };
+    return { ...s, sets, index: sets.length - 1, phase: "ready", startedAt: null };
+  }
   return { ...s, sets };
 }
 
