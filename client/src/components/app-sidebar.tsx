@@ -1,4 +1,4 @@
-import { Home, Dumbbell, BarChart3, FileUp, FileDown, FileText, Settings, Trophy, Star, Shield, User } from "lucide-react";
+import { Home, Dumbbell, BarChart3, FileUp, FileDown, FileText, CalendarRange, Settings, Trophy, Star, Shield, User } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { RankingData } from "@shared/schema";
@@ -23,6 +23,7 @@ const menuItems = [
   { title: "運動管理", url: "/exercises", icon: Dumbbell },
   { title: "資料記錄", url: "/entries", icon: BarChart3 },
   { title: "週報告", url: "/report", icon: FileText },
+  { title: "月／季回顧", url: "/report/period", icon: CalendarRange },
   { title: "生涯全覽", url: "/career", icon: Trophy },
   { title: "資料匯入", url: "/import", icon: FileUp },
   { title: "資料匯出", url: "/export", icon: FileDown },

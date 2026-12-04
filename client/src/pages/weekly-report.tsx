@@ -371,6 +371,7 @@ export default function WeeklyReportPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">週報告</h1>
               {report.isCurrentWeek && <Badge variant="secondary">進行中，第 {report.daysElapsed} 天</Badge>}
+              <Link href="/report/period" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-period-report">月／季回顧 →</Link>
             </div>
             <p className="text-sm tabular-nums text-muted-foreground" data-testid="report-week-range">
               {longDate(report.weekStart)} – {shortDate(report.weekEnd)}
