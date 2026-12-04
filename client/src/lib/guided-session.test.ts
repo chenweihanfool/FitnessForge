@@ -70,7 +70,10 @@ test("加一組：進行中接在後面；全部做完時直接切到新的那�
   s = completeCurrent(s);
   assert.equal(s.phase, "finished");
   s = addSet(s, { weight: 12, target: 4 });
-  assert.deepEqual([s.index, s.phase, s.sets.length], [2, "ready", 3]);
+  // 剛做完一組 → 先休息，休息完才到新的那組
+  assert.deepEqual([s.index, s.phase, s.sets.length], [1, "rest", 3]);
+  s = finishRest(s);
+  assert.deepEqual([s.index, s.phase], [2, "ready"]);
   assert.deepEqual(completedRows(s), [{ weight: 10, reps: 5 }, { weight: 10, reps: 5 }]);
 });
 
@@ -84,4 +87,20 @@ test("只有秒數單位倒數計時", () => {
   assert.equal(isTimedUnit("秒"), true);
   assert.equal(isTimedUnit("下"), false);
   assert.equal(isTimedUnit("分鐘"), false);
+});
+
+test("只有 1 組的菜單：做完後再加一組也要先休息（伏地起身回報的情境）", () => {
+  let s = startSession(planFromRows([{ weight: 0, reps: 7 }]));
+  s = completeCurrent(s);
+  assert.equal(s.phase, "finished");
+  s = addSet(s, { weight: 0, target: 7 });
+  assert.equal(s.phase, "rest");
+  s = finishRest(s);
+  assert.deepEqual([s.index, s.phase], [1, "ready"]);
+});
+
+test("一組都沒做過就加一組：直接切到新的那組，不休息", () => {
+  let s = startSession([]);
+  s = addSet(s, { weight: 0, target: 10 });
+  assert.deepEqual([s.index, s.phase], [0, "ready"]);
 });
