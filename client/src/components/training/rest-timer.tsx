@@ -48,6 +48,22 @@ function ensureTicker() {
   }
 }
 
+/** 跟練畫面用：讀計時器狀態、跳過、加秒數 */
+export function useRestTimerState(): RestTimerState {
+  return useRestTimer();
+}
+/** 讀最新狀態（不經 React 渲染，effect 裡判斷用） */
+export function getRestState(): RestTimerState {
+  return state;
+}
+export function stopRest() {
+  setState({ status: "idle" });
+}
+export function addRestSeconds(seconds: number) {
+  setState(adjustTimer(state, seconds, Date.now()));
+}
+export { remainingMs as restRemainingMs };
+
 function useRestTimer(): RestTimerState {
   const s = useSyncExternalStore(
     (l) => {
@@ -69,8 +85,8 @@ function useRestTimer(): RestTimerState {
   return s;
 }
 
-/** 時間到：震動、嗶三聲、提示訊息；頁面在背景且已允許通知時另發系統通知 */
-function notifyRestOver() {
+/** 震動＋嗶三聲（休息結束、秒數組時間到共用） */
+export function playAlert() {
   try {
     navigator.vibrate?.([300, 150, 300, 150, 300]);
   } catch {
@@ -93,8 +109,13 @@ function notifyRestOver() {
       window.setTimeout(() => ctx.close().catch(() => {}), 1500);
     }
   } catch {
-    /* 沒有聲音也沒關係，下面還有畫面提示 */
+    /* 沒有聲音也沒關係，還有畫面提示 */
   }
+}
+
+/** 時間到：震動、嗶三聲、提示訊息；頁面在背景且已允許通知時另發系統通知 */
+function notifyRestOver() {
+  playAlert();
   toast({ title: "休息結束", description: "可以開始下一組了" });
   if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
     try {

@@ -38,7 +38,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Activity, Trash2, Calendar, Edit, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Activity, Trash2, Calendar, Edit, ChevronDown, ChevronUp, Play } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { apiRequest, queryClient, invalidateWorkoutData } from "@/lib/queryClient";
@@ -70,6 +70,8 @@ import { toEntryPayload } from "@/lib/entry-payload";
 import { computeCustomSets, computeProgressiveSets, detectProgression, initialCustomRows, nextSetRow, validRows, type LastSetsHint, type SetRow } from "@/lib/set-template";
 import { submitEntry } from "@/lib/offline-sync";
 import { RestTimerPanel, readRestAutoStart, startRest } from "@/components/training/rest-timer";
+import { GuidedWorkout } from "@/components/training/guided-workout";
+import { planFromRows } from "@/lib/guided-session";
 import { effectiveLoad } from "@shared/training/load";
 import { ExerciseStatsPanel } from "@/components/training/exercise-stats-panel";
 import { LoadKgField } from "@/components/training/load-kg-field";
@@ -121,6 +123,7 @@ export default function Entries() {
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [guidedOpen, setGuidedOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkoutEntryWithExercise | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<WorkoutEntryWithExercise | null>(null);
@@ -402,6 +405,18 @@ export default function Entries() {
       }
     : null;
 
+  // 逐組跟練的菜單：已填的逐組自訂 → 遞增樣板產生的各組 → 帶入上次
+  const guidedPlanRows = () => {
+    if (setsTemplate === 'custom' && validRows(customSets).length > 0) return customSets;
+    if (setsTemplate === 'progressive' && typeof progStartWeight === 'number') {
+      return computeProgressiveSets(
+        progStartWeight, Number(progIncrement) || 0, Number(progNumSets) || 0,
+        Number(progRepsPerSet) || 1, Number(progRepsDecrement) || 0,
+      );
+    }
+    return initialCustomRows(lastSetsHint);
+  };
+
   const onSubmit = (data: InsertWorkoutEntry) => {
     const selectedExercise = exercises?.find((e) => e.id === data.exerciseId);
     const payload = toEntryPayload(data, selectedExercise);
@@ -471,7 +486,36 @@ export default function Entries() {
           <h1 className="text-3xl font-bold">資料記錄</h1>
           <p className="text-muted-foreground mt-2">記錄您的運動資料</p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={(open) => {
+        {/* 跟練畫面放在對話框外面：DialogContent 有 transform，裡面的 fixed 全螢幕會被困在對話框範圍；
+            跟練期間先把對話框收起來（不改 isCreateOpen，表單與逐組狀態都保留），結束後再打開 */}
+        {guidedOpen && (() => {
+          const ex = exercises?.find((e) => e.id === selectedExerciseId);
+          if (!ex) return null;
+          return (
+            <GuidedWorkout
+              exerciseName={displayLabel(ex.name)}
+              unit={ex.unit}
+              plan={planFromRows(guidedPlanRows())}
+              suggestNext={(done) => {
+                const row = nextSetRow(done, lastSetsHint);
+                const prev = done[done.length - 1];
+                return {
+                  weight: typeof row.weight === 'number' ? row.weight : (prev?.weight ?? 0),
+                  target: typeof row.reps === 'number' && row.reps > 0 ? row.reps : (prev?.reps ?? 10),
+                };
+              }}
+              onClose={(rows) => {
+                setGuidedOpen(false);
+                // 完成的組寫回逐組自訂，回到對話框由使用者按儲存；一組都沒完成就不動表格
+                if (rows.length > 0) {
+                  setSetsTemplate('custom');
+                  setCustomSets(rows.map((r) => ({ weight: r.weight, reps: r.reps })));
+                }
+              }}
+            />
+          );
+        })()}
+        <Dialog open={isCreateOpen && !guidedOpen} onOpenChange={(open) => {
           setIsCreateOpen(open);
           if (!open) {
             setSetsTemplate(null);
@@ -1050,7 +1094,20 @@ export default function Entries() {
                     </FormItem>
                   )}
                 />
-                {exercises?.find((e) => e.id === selectedExerciseId)?.category === '力量' && <RestTimerPanel />}
+                {exercises?.find((e) => e.id === selectedExerciseId)?.category === '力量' && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => setGuidedOpen(true)}
+                      data-testid="button-start-guided"
+                    >
+                      <Play className="h-4 w-4 mr-1" />開始跟練（逐組計次／計秒＋自動休息）
+                    </Button>
+                    <RestTimerPanel />
+                  </>
+                )}
 
                 <div className="flex justify-end gap-2">
                   <Button
