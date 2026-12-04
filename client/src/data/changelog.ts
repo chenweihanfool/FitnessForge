@@ -6,6 +6,17 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v3.45",
+    date: "2026-12-04",
+    title: "新增月／季回顧",
+    items: [
+      "新增「月／季回顧」頁（側欄、週報告標題旁都有入口）：把一個月或一季的各週疊起來，看平均週分數、訓練日、力量組數、有氧分鐘、日均步數、星星，並跟上一期比較",
+      "每週分數直接沿用週報告的算法；一週歸屬於該週週四所在的月／季，跨月的週不會被拆開或重複計算",
+      "列出期間內的破紀錄項目、主力項目與文字觀察；點某一週可直接開該週週報告",
+      "新增 /api/stats/period-report；/api/public/summary 新增 monthlyReview、quarterlyReview（最近一個已結束的月與季，原有欄位不變），不新增任何推播",
+    ],
+  },
+  {
     version: "v3.43",
     date: "2026-11-28",
     title: "步數加成門檻間距放寬到 ±20%",

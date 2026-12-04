@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronLeft, ChevronRight, FileText, Info, Plus, Star, Trophy } from "lucide-react";
 import {
   Bar,
@@ -336,8 +336,12 @@ function scoreRows(score: ReportScore, prev: ReportScore | null) {
 }
 
 export default function WeeklyReportPage() {
-  // null = 交給伺服器決定（最近一個已結束的週）
-  const [week, setWeek] = useState<string | null>(null);
+  // null = 交給伺服器決定（最近一個已結束的週）；從月／季回顧點進來會帶 ?week=YYYY-MM-DD
+  const search = useSearch();
+  const initialWeek = new URLSearchParams(search).get("week");
+  const [week, setWeek] = useState<string | null>(
+    initialWeek && /^\d{4}-\d{2}-\d{2}$/.test(initialWeek) ? initialWeek : null,
+  );
   const { data: report, isLoading, isError } = useQuery<WeeklyReport>({
     queryKey: [`/api/stats/weekly-report${week ? `?weekStart=${week}` : ""}`],
   });
