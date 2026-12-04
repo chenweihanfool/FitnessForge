@@ -67,7 +67,9 @@ import {
 import { getTaipeiTime, toTaipeiTime } from "@/lib/timezone";
 import { calculateBaseline } from "@shared/baseline";
 import { toEntryPayload } from "@/lib/entry-payload";
-import { computeCustomSets, computeProgressiveSets, detectProgression, validRows, type SetRow } from "@/lib/set-template";
+import { computeCustomSets, computeProgressiveSets, detectProgression, initialCustomRows, nextSetRow, validRows, type LastSetsHint, type SetRow } from "@/lib/set-template";
+import { submitEntry } from "@/lib/offline-sync";
+import { RestTimerPanel, readRestAutoStart, startRest } from "@/components/training/rest-timer";
 import { effectiveLoad } from "@shared/training/load";
 import { ExerciseStatsPanel } from "@/components/training/exercise-stats-panel";
 import { LoadKgField } from "@/components/training/load-kg-field";
@@ -175,10 +177,14 @@ export default function Entries() {
     enabled: isCreateOpen,
   });
 
+  // 新增記錄：有網路照常寫入；沒網路（或伺服器暫時掛掉）就存在這台裝置，恢復連線後自動同步（見 lib/offline-sync.ts）
   const createMutation = useMutation({
-    mutationFn: (data: InsertWorkoutEntry) => apiRequest("POST", "/api/entries", data),
-    onSuccess: () => {
-      invalidateWorkoutData();
+    mutationFn: (data: InsertWorkoutEntry) => {
+      const ex = exercises?.find((e) => e.id === data.exerciseId);
+      return submitEntry(data, ex ? displayLabel(ex.name) : "運動記錄");
+    },
+    onSuccess: (outcome) => {
+      if (outcome.status === "saved") invalidateWorkoutData();
       setIsCreateOpen(false);
       form.reset();
       setSetsTemplate(null);
@@ -190,10 +196,11 @@ export default function Entries() {
       setCustomSets([{ weight: "", reps: "" }]);
       setBaseWeightFactor("");
       setAddedLoad(0);
-      toast({
-        title: "成功",
-        description: "運動記錄已新增",
-      });
+      toast(
+        outcome.status === "queued"
+          ? { title: "已存在這台裝置", description: "目前離線，恢復連線後會自動同步（頁首可看待同步清單）" }
+          : { title: "成功", description: "運動記錄已新增" },
+      );
       setLocation("/");
     },
   });
@@ -385,6 +392,15 @@ export default function Entries() {
       form.setValue('loadKg', last.load);
     }
   }, [exerciseStats, selectedExerciseId, exercises, isCreateOpen]);
+
+  // 「新增一組」帶入上次同一動作的資料（上次的第 N 組 → 這次上一組 → 上次的外加負重×次數）
+  const lastSetsHint: LastSetsHint | null = exerciseStats?.last && exerciseStats.exerciseId === selectedExerciseId
+    ? {
+        setDetails: exerciseStats.last.setDetails,
+        reps: exerciseStats.last.value,
+        externalLoad: typeof addedLoad === "number" && addedLoad > 0 ? addedLoad : (exerciseStats.last.externalLoad ?? 0),
+      }
+    : null;
 
   const onSubmit = (data: InsertWorkoutEntry) => {
     const selectedExercise = exercises?.find((e) => e.id === data.exerciseId);
@@ -681,6 +697,10 @@ export default function Entries() {
                                   onValueChange={(v) => {
                                     setSetsTemplate(v === "none" ? null : (v as 'progressive' | 'custom'));
                                     if (v !== 'progressive') setProgStartWeight("");
+                                    // 切到逐組自訂、表格還是空的：帶入上次同一動作
+                                    if (v === 'custom' && customSets.every((r) => r.weight === "" && r.reps === "")) {
+                                      setCustomSets(initialCustomRows(lastSetsHint));
+                                    }
                                   }}
                                 >
                                   <DropdownMenuRadioItem value="none" data-testid="option-template-none">
@@ -851,7 +871,10 @@ export default function Entries() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => setCustomSets((prev) => [...prev, { weight: prev[prev.length - 1]?.weight ?? "", reps: "" }])}
+                              onClick={() => {
+                                setCustomSets((prev) => [...prev, nextSetRow(prev, lastSetsHint)]);
+                                if (readRestAutoStart()) startRest();
+                              }}
                               data-testid="button-add-custom-set"
                             >
                               <Plus className="h-3 w-3 mr-1" />新增一組
@@ -1027,6 +1050,8 @@ export default function Entries() {
                     </FormItem>
                   )}
                 />
+                {exercises?.find((e) => e.id === selectedExerciseId)?.category === '力量' && <RestTimerPanel />}
+
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"

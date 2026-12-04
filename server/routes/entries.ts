@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
-import { insertWorkoutEntrySchema } from "@shared/schema";
+import { createWorkoutEntrySchema, insertWorkoutEntrySchema } from "@shared/schema";
 
 export function registerEntryRoutes(app: Express) {
   // ==================== 运动记录 API ====================
@@ -82,9 +82,14 @@ export function registerEntryRoutes(app: Express) {
   });
 
   // 创建运动记录
+  // body 可帶前端產生的 id（UUID）：離線佇列重送用，同一個 id 已寫入就回 200 與既有那筆，不重複新增
   app.post("/api/entries", async (req, res) => {
     try {
-      const validatedData = insertWorkoutEntrySchema.parse(req.body);
+      const { id, ...validatedData } = createWorkoutEntrySchema.parse(req.body);
+      if (id) {
+        const { entry, created } = await storage.createWorkoutEntryIdempotent(id, validatedData);
+        return res.status(created ? 201 : 200).json(entry);
+      }
       const entry = await storage.createWorkoutEntry(validatedData);
       res.status(201).json(entry);
     } catch (error) {

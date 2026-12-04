@@ -18,3 +18,13 @@ if (BASE_PATH) {
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// PWA 離線：只在正式版註冊 service worker（開發模式的 Vite HMR 不能被快取擋住）。
+// sw.js 放在 client/public，build 後在網站根目錄，scope 涵蓋整個 app。
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(`${BASE_PATH}/sw.js`, { scope: `${BASE_PATH}/` }).catch((error) => {
+      console.warn("service worker 註冊失敗，離線功能不可用：", error);
+    });
+  });
+}

@@ -79,6 +79,13 @@ export const insertWorkoutEntrySchema = z.object({
   sourceDays: z.number().optional(),
 });
 
+// 新增記錄專用：多收一個前端產生的 UUID 當主鍵。離線時先存在手機、恢復連線後重送，
+// 同一個 id 重送多次（例如第一次其實已寫入、只是回應沒收到）伺服器只會寫一筆。
+// 更新（PATCH/PUT）仍用 insertWorkoutEntrySchema，不接受改 id。
+export const createWorkoutEntrySchema = insertWorkoutEntrySchema.extend({
+  id: z.string().uuid().optional(),
+});
+
 // 类型定义
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 export type Exercise = typeof exercises.$inferSelect;
