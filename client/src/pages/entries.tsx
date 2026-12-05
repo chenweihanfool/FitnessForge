@@ -38,7 +38,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Activity, Trash2, Calendar, Edit, ChevronDown, ChevronUp, Play } from "lucide-react";
+import { Plus, Activity, Trash2, Calendar, Edit, ChevronDown, ChevronUp } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { apiRequest, queryClient, invalidateWorkoutData } from "@/lib/queryClient";
@@ -1064,6 +1064,9 @@ export default function Entries() {
                     />
                   ) : null;
                 })()}
+                {exercises?.find((e) => e.id === selectedExerciseId)?.category === '力量' && (
+                  <RestTimerPanel onStartGuided={() => setGuidedOpen(true)} />
+                )}
                 <FormField
                   control={form.control}
                   name="date"
@@ -1101,21 +1104,6 @@ export default function Entries() {
                     </FormItem>
                   )}
                 />
-                {exercises?.find((e) => e.id === selectedExerciseId)?.category === '力量' && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="w-full"
-                      onClick={() => setGuidedOpen(true)}
-                      data-testid="button-start-guided"
-                    >
-                      <Play className="h-4 w-4 mr-1" />開始跟練（逐組計次／計秒＋自動休息）
-                    </Button>
-                    <RestTimerPanel />
-                  </>
-                )}
-
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"

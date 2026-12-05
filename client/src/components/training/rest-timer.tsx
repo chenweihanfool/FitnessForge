@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Pause, Play, RotateCcw, Timer, X } from "lucide-react";
+import { Dumbbell, Pause, Play, RotateCcw, SkipForward, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import {
   REST_AUTO_START_KEY,
@@ -144,104 +144,190 @@ export function startRest(seconds = readRestSeconds()) {
   setState(startTimer(seconds, Date.now()));
 }
 
-// ── 新增記錄對話框內的完整面板 ─────────────────────────────────────
-export function RestTimerPanel() {
+// ── 新增記錄對話框內的訓練計時卡（跟練入口＋組間休息合成一張） ─────
+// 版面：標題列（休息長度選擇）→ 主區（閒置時兩顆動作鈕；計時中大字倒數＋進度條＋控制）→ 底部自動休息開關。
+function presetLabel(p: number) {
+  return p % 60 === 0 ? `${p / 60}:00` : formatRemaining(p * 1000);
+}
+
+export function RestTimerPanel({ onStartGuided }: { onStartGuided?: () => void }) {
   const timer = useRestTimer();
-  const [seconds, setSeconds] = useState<number | "">(() => readRestSeconds());
+  const [seconds, setSeconds] = useState<number>(() => readRestSeconds());
+  const [customOpen, setCustomOpen] = useState(() => !(REST_PRESETS as readonly number[]).includes(readRestSeconds()));
+  const [customDraft, setCustomDraft] = useState<string>(() => String(readRestSeconds()));
   const [autoStart, setAutoStart] = useState(() => readRestAutoStart());
-  const now = Date.now();
-  const left = remainingMs(timer, now);
+  const left = remainingMs(timer, Date.now());
+  const active = timer.status === "running" || timer.status === "paused";
+  const isPreset = (REST_PRESETS as readonly number[]).includes(seconds);
 
   const saveSeconds = (value: number) => {
     const v = clampRestSeconds(value);
     setSeconds(v);
+    setCustomDraft(String(v));
     localStorage.setItem(REST_SECONDS_KEY, String(v));
     return v;
   };
+  const commitCustom = () => saveSeconds(customDraft === "" ? seconds : Number(customDraft));
+  // 自訂框打開時，按「休息」直接採用框內數字（手機上不一定先觸發 blur）
+  const currentSeconds = () => (customOpen ? commitCustom() : seconds);
+
+  const total = "total" in timer ? timer.total : seconds;
+  const progress = timer.status === "done" ? 100 : active ? Math.min(100, Math.max(0, 100 - (left / (total * 1000)) * 100)) : 0;
 
   return (
-    <div className="rounded-lg border p-3 space-y-2" data-testid="rest-timer-panel">
-      <div className="flex items-center justify-between gap-2">
+    <div className="rounded-xl border bg-muted/20 overflow-hidden" data-testid="rest-timer-panel">
+      {/* 標題列：休息長度 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3">
         <p className="text-sm font-medium flex items-center gap-1.5">
           <Timer className="h-4 w-4 text-primary" />組間休息
         </p>
-        <span
-          className={`font-mono text-lg tabular-nums ${timer.status === "done" ? "text-primary font-bold" : ""}`}
-          data-testid="rest-timer-remaining"
-        >
-          {timer.status === "idle" ? formatRemaining((typeof seconds === "number" ? seconds : 90) * 1000) : timer.status === "done" ? "時間到" : formatRemaining(left)}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {REST_PRESETS.map((p) => (
-          <Button
-            key={p}
+        <div className="inline-flex rounded-md border bg-background p-0.5" role="radiogroup" aria-label="休息長度">
+          {REST_PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={!customOpen && seconds === p}
+              className={`h-7 min-w-[2.75rem] rounded px-2 text-xs font-mono tabular-nums transition-colors ${
+                !customOpen && seconds === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                setCustomOpen(false);
+                saveSeconds(p);
+              }}
+              data-testid={`rest-preset-${p}`}
+            >
+              {presetLabel(p)}
+            </button>
+          ))}
+          <button
             type="button"
-            size="sm"
-            variant={seconds === p ? "secondary" : "outline"}
-            className="h-7 px-2 text-xs"
-            onClick={() => saveSeconds(p)}
-            data-testid={`rest-preset-${p}`}
+            role="radio"
+            aria-checked={customOpen}
+            className={`h-7 rounded px-2 text-xs transition-colors ${customOpen ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            onClick={() => setCustomOpen(true)}
+            data-testid="rest-preset-custom"
           >
-            {p >= 60 && p % 60 === 0 ? `${p / 60} 分` : `${p} 秒`}
-          </Button>
-        ))}
-        <Input
-          type="number"
-          min={5}
-          max={600}
-          step={5}
-          className="h-7 w-20 text-xs"
-          value={seconds}
-          onChange={(e) => setSeconds(e.target.value === "" ? "" : Number(e.target.value))}
-          onBlur={() => saveSeconds(typeof seconds === "number" ? seconds : 90)}
-          aria-label="休息秒數"
-          data-testid="input-rest-seconds"
-        />
-        <span className="text-xs text-muted-foreground">秒</span>
+            {customOpen && !isPreset ? presetLabel(seconds) : "自訂"}
+          </button>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {timer.status === "running" ? (
-          <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setState(pauseTimer(timer, Date.now()))} data-testid="button-rest-pause">
-            <Pause className="h-3.5 w-3.5 mr-1" />暫停
-          </Button>
-        ) : timer.status === "paused" ? (
-          <Button type="button" size="sm" className="h-8" onClick={() => setState(resumeTimer(timer, Date.now()))} data-testid="button-rest-resume">
-            <Play className="h-3.5 w-3.5 mr-1" />繼續
-          </Button>
+      {customOpen && (
+        <div className="flex items-center justify-end gap-1.5 px-3 pt-2">
+          <span className="text-xs text-muted-foreground">自訂</span>
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={600}
+            step={5}
+            className="h-7 w-20 text-xs text-right"
+            value={customDraft}
+            onChange={(e) => setCustomDraft(e.target.value)}
+            onBlur={commitCustom}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitCustom();
+              }
+            }}
+            aria-label="休息秒數"
+            data-testid="input-rest-seconds"
+          />
+          <span className="text-xs text-muted-foreground">秒（5～600）</span>
+        </div>
+      )}
+
+      {/* 主區 */}
+      <div className="px-3 py-3">
+        {active || timer.status === "done" ? (
+          <div className="space-y-2">
+            <div className="flex items-end justify-between gap-2">
+              <span
+                className={`font-mono tabular-nums leading-none ${
+                  timer.status === "done" ? "text-2xl font-bold text-primary animate-pulse" : "text-4xl font-semibold"
+                } ${timer.status === "paused" ? "text-muted-foreground" : ""}`}
+                data-testid="rest-timer-remaining"
+              >
+                {timer.status === "done" ? "時間到，下一組！" : formatRemaining(left)}
+              </span>
+              <span className="text-xs text-muted-foreground pb-0.5">
+                {timer.status === "paused" ? "已暫停" : timer.status === "done" ? "" : `共 ${formatRemaining(total * 1000)}`}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-[width] duration-300 ${timer.status === "paused" ? "bg-muted-foreground" : "bg-primary"}`}
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              {timer.status === "running" ? (
+                <Button type="button" variant="outline" className="h-10" onClick={() => setState(pauseTimer(timer, Date.now()))} data-testid="button-rest-pause">
+                  <Pause className="h-4 w-4 mr-1" />暫停
+                </Button>
+              ) : timer.status === "paused" ? (
+                <Button type="button" className="h-10" onClick={() => setState(resumeTimer(timer, Date.now()))} data-testid="button-rest-resume">
+                  <Play className="h-4 w-4 mr-1" />繼續
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" className="h-10" onClick={() => startRest(currentSeconds())} data-testid="button-rest-start">
+                  <RotateCcw className="h-4 w-4 mr-1" />再休息
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10"
+                disabled={!active}
+                onClick={() => setState(adjustTimer(timer, 15, Date.now()))}
+                data-testid="button-rest-plus15"
+              >
+                +15 秒
+              </Button>
+              <Button type="button" variant="ghost" className="h-10" onClick={() => setState({ status: "idle" })} data-testid="button-rest-reset">
+                {timer.status === "done" ? <><X className="h-4 w-4 mr-1" />關閉</> : <><SkipForward className="h-4 w-4 mr-1" />跳過</>}
+              </Button>
+            </div>
+          </div>
         ) : (
-          <Button
-            type="button"
-            size="sm"
-            className="h-8"
-            onClick={() => startRest(saveSeconds(typeof seconds === "number" ? seconds : 90))}
-            data-testid="button-rest-start"
-          >
-            <Play className="h-3.5 w-3.5 mr-1" />{timer.status === "done" ? "再休息一次" : "開始休息"}
-          </Button>
-        )}
-        {(timer.status === "running" || timer.status === "paused") && (
-          <>
-            <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setState(adjustTimer(timer, 15, Date.now()))} data-testid="button-rest-plus15">
-              +15 秒
+          <div className={`grid gap-2 ${onStartGuided ? "grid-cols-[1fr_auto]" : "grid-cols-1"}`}>
+            {onStartGuided && (
+              <Button type="button" className="h-auto py-2 flex-col items-start gap-0.5" onClick={onStartGuided} data-testid="button-start-guided">
+                <span className="flex items-center text-sm font-semibold">
+                  <Dumbbell className="h-4 w-4 mr-1.5" />開始跟練
+                </span>
+                <span className="text-[11px] font-normal opacity-80">逐組計次／計秒，做完自動休息</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto py-2 flex-col gap-0.5"
+              onClick={() => startRest(currentSeconds())}
+              data-testid="button-rest-start"
+            >
+              <span className="flex items-center text-sm font-semibold">
+                <Play className="h-4 w-4 mr-1" />休息
+              </span>
+              <span className="text-[11px] font-mono tabular-nums text-muted-foreground">{formatRemaining(seconds * 1000)}</span>
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-8 px-2" onClick={() => setState({ status: "idle" })} aria-label="停止休息" data-testid="button-rest-reset">
-              <RotateCcw className="h-3.5 w-3.5" />
-            </Button>
-          </>
+          </div>
         )}
       </div>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Checkbox
+
+      {/* 底部：自動休息開關 */}
+      <label className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground cursor-pointer">
+        <span>手動逐組記錄時，按「新增一組」自動開始休息</span>
+        <Switch
           checked={autoStart}
-          onCheckedChange={(v) => {
-            const on = v === true;
+          onCheckedChange={(on) => {
             setAutoStart(on);
             localStorage.setItem(REST_AUTO_START_KEY, on ? "1" : "0");
           }}
+          className="scale-90"
           data-testid="checkbox-rest-auto-start"
         />
-        逐組記錄按「新增一組」時自動開始休息
       </label>
     </div>
   );
