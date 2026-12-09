@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Minus, Plus, Play, SkipForward, Square, X } from "lucide-react";
+import { Check, Minus, Plus, Play, SkipForward, Square, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatRemaining } from "@/lib/rest-timer";
 import {
@@ -8,7 +8,7 @@ import {
   completeCurrent,
   completedRows,
   currentSet,
-  finishRest,
+  finishRestAndGo,
   isTimedUnit,
   startSession,
   startTimed,
@@ -27,9 +27,12 @@ import {
   stopRest,
   useRestTimerState,
 } from "@/components/training/rest-timer";
+import { VOICE_KEY, cueFor, displaySeconds, readVoiceEnabled, spokenDuration } from "@/lib/voice-count";
+import { speak, stopSpeaking, voiceSupported } from "@/components/training/voice";
 
 // 全螢幕逐組跟練：一組一組做，次數動作按「完成這組」、秒數動作倒數計時，
-// 每組之間自動接組間休息倒數。結束時把完成的組交回新增記錄對話框（寫進逐組自訂），
+// 每組之間自動接組間休息倒數，休息完自動接下一組（秒數動作直接開始倒數）。
+// 語音讀秒：秒數組與休息都每 10 秒報剩餘、最後 5 秒逐秒倒數（標頭喇叭鈕可關）。結束時把完成的組交回新增記錄對話框（寫進逐組自訂），
 // 由使用者確認後按儲存——跟練本身不直接寫資料庫，離線時也一樣能用。
 
 interface GuidedWorkoutProps {
@@ -102,20 +105,43 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
   );
   const [now, setNow] = useState(() => Date.now());
   const rest = useRestTimerState();
+  const [voiceOn, setVoiceOn] = useState(() => readVoiceEnabled());
   const sessionRef = useRef(session);
   sessionRef.current = session;
   useWakeLock();
+  useEffect(() => () => stopSpeaking(), []);
 
-  // 秒數組倒數：時間到嗶聲並自動完成
+  // 每一組開始時報「第 N 組」（秒數組另報目標秒數）；排在「休息結束」後面唸
+  const announced = useRef<string>("");
+  useEffect(() => {
+    const cur = currentSet(session);
+    if (!cur || (session.phase !== "ready" && session.phase !== "running")) return;
+    const key = `${session.index}`;
+    if (announced.current === key) return;
+    announced.current = key;
+    if (session.phase === "running") speak(`第 ${session.index + 1} 組，開始，${spokenDuration(cur.target)}`, false);
+    else speak(`第 ${session.index + 1} 組，${cur.target} ${timed ? "秒" : unit || "下"}`, false);
+  }, [session.phase, session.index]);
+
+  // 秒數組倒數：語音讀秒；時間到嗶聲並自動完成
   useEffect(() => {
     if (session.phase !== "running") return;
+    let lastSpoken: number | null = null;
     const id = window.setInterval(() => {
       const t = Date.now();
       setNow(t);
-      if (timedRemainingMs(sessionRef.current, t) <= 0) {
+      const cur = sessionRef.current;
+      const left = timedRemainingMs(cur, t);
+      if (left <= 0) {
         playAlert();
+        speak("完成");
         setSession((s) => stopTimed(s, t));
+        return;
       }
+      const sec = displaySeconds(left);
+      const cue = cueFor(sec, currentSet(cur)?.target ?? 0, lastSpoken);
+      lastSpoken = sec;
+      if (cue) speak(cue);
     }, 200);
     return () => window.clearInterval(id);
   }, [session.phase]);
@@ -132,7 +158,8 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
     const live = getRestState();
     if (live.status === "done" || live.status === "idle") {
       if (live.status === "done") stopRest();
-      setSession((s) => finishRest(s));
+      // 不用再按「開始」：秒數動作直接開始倒數，次數動作直接進「做這組」
+      setSession((s) => finishRestAndGo(s, timed, Date.now()));
     }
   }, [rest.status, session.phase]);
 
@@ -162,9 +189,30 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
             已完成 {doneCount} / {total} 組
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={close} data-testid="guided-finish">
-          <X className="mr-1 h-4 w-4" />結束跟練
-        </Button>
+        <div className="flex items-center gap-1">
+          {voiceSupported() && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={voiceOn ? "關閉語音讀秒" : "開啟語音讀秒"}
+              aria-pressed={voiceOn}
+              onClick={() => {
+                const on = !voiceOn;
+                setVoiceOn(on);
+                localStorage.setItem(VOICE_KEY, on ? "1" : "0");
+                if (on) speak("語音讀秒已開啟");
+                else stopSpeaking();
+              }}
+              data-testid="guided-voice-toggle"
+            >
+              {voiceOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5 text-muted-foreground" />}
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={close} data-testid="guided-finish">
+            <X className="mr-1 h-4 w-4" />結束跟練
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-wrap gap-1.5 px-4 pt-3" data-testid="guided-sets">
@@ -205,7 +253,11 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
               onPlus={() => setSession((s) => adjustCurrent(s, "target", timed ? 5 : 1))}
             />
             {timed ? (
-              <Button type="button" size="lg" className="h-16 w-full max-w-xs text-lg" onClick={() => setSession((s) => startTimed(s, Date.now()))} data-testid="guided-start">
+              <Button type="button" size="lg" className="h-16 w-full max-w-xs text-lg" onClick={() => {
+                  speak("開始");
+                  setSession((s) => startTimed(s, Date.now()));
+                }}
+                data-testid="guided-start">
                 <Play className="mr-2 h-5 w-5" />開始 {set.target} 秒
               </Button>
             ) : (
