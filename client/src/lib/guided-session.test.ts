@@ -6,6 +6,7 @@ import {
   completeCurrent,
   completedRows,
   finishRest,
+  finishRestAndGo,
   isTimedUnit,
   planFromRows,
   startSession,
@@ -103,4 +104,24 @@ test("一組都沒做過就加一組：直接切到新的那組，不休息", ()
   let s = startSession([]);
   s = addSet(s, { weight: 0, target: 10 });
   assert.deepEqual([s.index, s.phase], [0, "ready"]);
+});
+
+test("休息結束自動接下一組：秒數動作直接開始倒數，次數動作停在 ready", () => {
+  let s = startSession(planFromRows([{ weight: 0, reps: 30 }, { weight: 0, reps: 45 }]));
+  s = startTimed(s, 0);
+  s = stopTimed(s, 30_000);
+  assert.equal(s.phase, "rest");
+  const go = finishRestAndGo(s, true, 100_000);
+  assert.deepEqual([go.index, go.phase, go.startedAt], [1, "running", 100_000]);
+  assert.equal(timedRemainingMs(go, 110_000), 35_000);
+
+  let r = startSession(planFromRows([{ weight: 10, reps: 8 }, { weight: 10, reps: 8 }]));
+  r = completeCurrent(r);
+  const goReps = finishRestAndGo(r, false, 5);
+  assert.deepEqual([goReps.index, goReps.phase, goReps.startedAt], [1, "ready", null]);
+});
+
+test("finishRestAndGo：不在休息時不動", () => {
+  const s = startSession(planFromRows([{ weight: 0, reps: 30 }]));
+  assert.equal(finishRestAndGo(s, true, 1), s);
 });

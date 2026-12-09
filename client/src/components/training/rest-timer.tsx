@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Dumbbell, Pause, Play, RotateCcw, SkipForward, Timer, X } from "lucide-react";
+import { Dumbbell, Pause, Play, RotateCcw, SkipForward, Timer, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -18,11 +18,15 @@ import {
   tick,
   type RestTimerState,
 } from "@/lib/rest-timer";
+import { VOICE_KEY, cueFor, displaySeconds, readVoiceEnabled, spokenDuration } from "@/lib/voice-count";
+import { speak, voiceSupported } from "@/components/training/voice";
 
 // ── 模組層的計時器狀態（關掉對話框也繼續跑） ─────────────────────────
 let state: RestTimerState = { status: "idle" };
 const listeners = new Set<() => void>();
 let ticker: number | null = null;
+/** 語音讀秒：上次唸過的剩餘秒數（同一秒只唸一次） */
+let lastSpokenSec: number | null = null;
 
 function setState(next: RestTimerState) {
   state = next;
@@ -39,6 +43,12 @@ function ensureTicker() {
         setState(next);
         notifyRestOver();
       } else {
+        if (state.status === "running") {
+          const sec = displaySeconds(remainingMs(state, Date.now()));
+          const cue = cueFor(sec, state.total, lastSpokenSec);
+          lastSpokenSec = sec;
+          if (cue) speak(cue);
+        }
         listeners.forEach((l) => l()); // 重繪剩餘秒數
       }
     }, 250);
@@ -116,6 +126,7 @@ export function playAlert() {
 /** 時間到：震動、嗶三聲、提示訊息；頁面在背景且已允許通知時另發系統通知 */
 function notifyRestOver() {
   playAlert();
+  speak("休息結束");
   toast({ title: "休息結束", description: "可以開始下一組了" });
   if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
     try {
@@ -141,7 +152,10 @@ export function startRest(seconds = readRestSeconds()) {
   if ("Notification" in window && Notification.permission === "default") {
     Notification.requestPermission().catch(() => {});
   }
-  setState(startTimer(seconds, Date.now()));
+  const next = startTimer(seconds, Date.now());
+  lastSpokenSec = next.status === "running" ? next.total : null;
+  if (next.status === "running") speak(`休息 ${spokenDuration(next.total)}`, false);
+  setState(next);
 }
 
 // ── 新增記錄對話框內的訓練計時卡（跟練入口＋組間休息合成一張） ─────
@@ -156,6 +170,7 @@ export function RestTimerPanel({ onStartGuided }: { onStartGuided?: () => void }
   const [customOpen, setCustomOpen] = useState(() => !(REST_PRESETS as readonly number[]).includes(readRestSeconds()));
   const [customDraft, setCustomDraft] = useState<string>(() => String(readRestSeconds()));
   const [autoStart, setAutoStart] = useState(() => readRestAutoStart());
+  const [voiceOn, setVoiceOn] = useState(() => readVoiceEnabled());
   const left = remainingMs(timer, Date.now());
   const active = timer.status === "running" || timer.status === "paused";
   const isPreset = (REST_PRESETS as readonly number[]).includes(seconds);
@@ -316,7 +331,25 @@ export function RestTimerPanel({ onStartGuided }: { onStartGuided?: () => void }
         )}
       </div>
 
-      {/* 底部：自動休息開關 */}
+      {/* 底部：語音讀秒、自動休息開關 */}
+      {voiceSupported() && (
+        <label className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground cursor-pointer">
+          <span className="flex items-center gap-1.5">
+            {voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            語音讀秒（每 10 秒報剩餘、最後 5 秒倒數）
+          </span>
+          <Switch
+            checked={voiceOn}
+            onCheckedChange={(on) => {
+              setVoiceOn(on);
+              localStorage.setItem(VOICE_KEY, on ? "1" : "0");
+              if (on) speak("語音讀秒已開啟");
+            }}
+            className="scale-90"
+            data-testid="switch-voice-count"
+          />
+        </label>
+      )}
       <label className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground cursor-pointer">
         <span>手動逐組記錄時，按「新增一組」自動開始休息</span>
         <Switch

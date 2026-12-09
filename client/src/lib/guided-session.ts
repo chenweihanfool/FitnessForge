@@ -1,7 +1,9 @@
 // 逐組跟練的流程狀態（純函式，畫面在 components/training/guided-workout.tsx）。
 //
-//   ready ──開始/完成──▶ (秒數動作: running ──到時/停──▶) rest ──休息完/跳過──▶ ready(下一組)
+//   ready ──開始/完成──▶ (秒數動作: running ──到時/停──▶) rest ──休息完/跳過──▶ 下一組（秒數動作直接 running）
 //                                                        └ 最後一組完成 ──▶ finished ──加一組──▶ ready
+//
+//   休息結束會自動接下一組（finishRestAndGo）：秒數動作直接開始倒數，不用再按「開始」。
 //
 // 每組的 target 是「預計」的次數或秒數，actual 是實際完成的；寫回表格時用 actual。
 // 休息倒數沿用組間休息計時器（rest-timer），這裡只記「現在在休息」。
@@ -85,6 +87,16 @@ export function completeCurrent(s: GuidedState, actual?: number): GuidedState {
 export function finishRest(s: GuidedState): GuidedState {
   if (s.phase !== "rest") return s;
   return { ...s, index: s.index + 1, phase: "ready" };
+}
+
+/**
+ * 休息結束（時間到或按跳過）→ 自動接下一組，不用再按「開始」：
+ * 秒數動作直接開始倒數；次數動作停在 ready（就是「正在做這組」，做完按完成）。
+ */
+export function finishRestAndGo(s: GuidedState, timed: boolean, now: number): GuidedState {
+  const next = finishRest(s);
+  if (next === s) return s;
+  return timed ? startTimed(next, now) : next;
 }
 
 /**
