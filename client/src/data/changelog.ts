@@ -6,6 +6,15 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v3.51",
+    date: "2026-12-20",
+    title: "沒有語音合成的瀏覽器也能語音讀秒",
+    items: [
+      "瀏覽器沒有中文語音時（例如 Linux 的 Flatpak Chromium），語音讀秒改播預錄的中文音檔，跟練與組間休息照樣會報數",
+      "秒數組的開頭提示改唸「第 N 組，1 分 30 秒」，不再唸成「90 秒」",
+    ],
+  },
+  {
     version: "v3.50",
     date: "2026-12-09",
     title: "計時器語音讀秒＋休息完自動下一組",
