@@ -2,6 +2,7 @@
 //
 // - 頁面（navigation）：先連網，失敗就用快取的 index.html（SPA，所有路由同一份）。
 // - /assets/*（Vite 打包、檔名帶 hash）：快取優先，不會變。
+// - /voice/*（預錄語音 mp3）：快取優先，用過一次離線也能唸。
 // - GET /api/*：先連網、成功就更新快取；失敗才用快取（離線時看到的是上次的資料）。
 // - 非 GET（新增／修改／刪除）一律不攔，直接走網路；離線新增由前端的離線佇列處理
 //   （client/src/lib/offline-sync.ts），不在這裡排隊，避免兩套重送機制互相重複。
@@ -90,7 +91,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (path.startsWith("/assets/")) {
+  // /assets/*（檔名帶 hash）與 /voice/*（預錄語音，沒有語音合成的瀏覽器才會用到）都快取優先
+  if (path.startsWith("/assets/") || path.startsWith("/voice/")) {
     event.respondWith(cacheFirst(request));
     return;
   }

@@ -120,7 +120,7 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
     if (announced.current === key) return;
     announced.current = key;
     if (session.phase === "running") speak(`第 ${session.index + 1} 組，開始，${spokenDuration(cur.target)}`, false);
-    else speak(`第 ${session.index + 1} 組，${cur.target} ${timed ? "秒" : unit || "下"}`, false);
+    else speak(`第 ${session.index + 1} 組，${timed ? spokenDuration(cur.target) : `${cur.target} ${unit || "下"}`}`, false);
   }, [session.phase, session.index]);
 
   // 秒數組倒數：語音讀秒；時間到嗶聲並自動完成
