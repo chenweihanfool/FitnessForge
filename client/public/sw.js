@@ -55,7 +55,8 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  // 只存完整回應：<audio> 會發 Range 請求拿到 206，Cache API 不收部分內容
+  if (response.status === 200) cache.put(request, response.clone()).catch(() => undefined);
   return response;
 }
 

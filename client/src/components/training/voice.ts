@@ -63,6 +63,9 @@ const clipCache = new Map<string, HTMLAudioElement>();
 let queue: string[] = [];
 let current: HTMLAudioElement | null = null;
 let pauseTimer: number | null = null;
+// 每次開始播一段或中斷都換號；舊播放的 ended／error／play() 失敗回呼號碼不符就不理
+// （同一個音檔元素會被重複使用，「第 1 組」被「第 2 組」中斷時兩次都是 di.mp3）
+let playToken = 0;
 
 function clipUrl(name: string): string {
   const base = (import.meta.env?.BASE_URL ?? "/").replace(/\/?$/, "/");
@@ -81,21 +84,23 @@ function clip(name: string): HTMLAudioElement {
 
 function playNext() {
   current = null;
+  const token = ++playToken;
   const name = queue.shift();
   if (name === undefined) return;
   if (name === PAUSE) {
     pauseTimer = window.setTimeout(() => {
       pauseTimer = null;
-      playNext();
+      if (token === playToken) playNext();
     }, PAUSE_MS);
     return;
   }
   const a = clip(name);
   current = a;
   const done = () => {
+    if (token !== playToken) return;
     a.onended = null;
     a.onerror = null;
-    if (current === a) playNext();
+    playNext();
   };
   a.onended = done;
   a.onerror = done; // 單一音檔載入失敗就跳過，不卡住後面
@@ -109,6 +114,7 @@ function playNext() {
 }
 
 function stopClips() {
+  playToken++;
   queue = [];
   if (pauseTimer !== null) {
     window.clearTimeout(pauseTimer);
@@ -149,8 +155,14 @@ export function speak(text: string, interrupt = true) {
   if (typeof window === "undefined") return;
   try {
     const voice = zhVoice();
-    if (voice) speakSynth(text, voice, interrupt);
-    else speakClips(text, interrupt);
+    if (voice) {
+      // 中文語音可能是播音檔途中才載入的：中斷時連音檔一起停
+      if (interrupt) stopClips();
+      speakSynth(text, voice, interrupt);
+    } else {
+      if (interrupt && synthAvailable()) window.speechSynthesis.cancel();
+      speakClips(text, interrupt);
+    }
   } catch {
     /* 發不出聲就算了，還有畫面與嗶聲 */
   }
