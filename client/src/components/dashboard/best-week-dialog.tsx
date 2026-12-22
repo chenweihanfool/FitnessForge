@@ -58,7 +58,7 @@ export function BestWeekDialog({
                         <TableHead>運動類型</TableHead>
                         <TableHead className="text-right">記錄次數</TableHead>
                         <TableHead className="text-right">總數值</TableHead>
-                        <TableHead className="text-right">基準值</TableHead>
+                        <TableHead className="text-right">訓練量</TableHead>
                         <TableHead className="text-right">與平均值對比</TableHead>
                       </TableRow>
                     </TableHeader>

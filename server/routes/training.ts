@@ -41,6 +41,16 @@ trainingRouter.get("/today", async (_req, res) => {
   }
 });
 
+// 首頁、紀錄頁共用：每週分數與名次、疲勞、本週原始記錄（前端拿來即時試算）
+trainingRouter.get("/board", async (_req, res) => {
+  try {
+    res.json(await storage.getWeekBoard());
+  } catch (error) {
+    console.error("計算每週資料失敗:", error);
+    res.status(500).json({ error: "計算每週資料失敗" });
+  }
+});
+
 trainingRouter.get("/exercise-stats/:exerciseId", async (req, res) => {
   try {
     const exercise = await storage.getExercise(req.params.exerciseId);

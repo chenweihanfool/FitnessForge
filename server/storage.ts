@@ -25,9 +25,10 @@ import { displayLabel } from "@shared/labels";
 import { accumulateMuscleTotals, computeMuscleCompositeScore, computeBalanceScore, computeCoverageScore, applyActivityBonusPoints } from "@shared/muscleGroupStats";
 import { computeMilestones } from "@shared/training/milestones";
 import { buildMuscleHistory, type MuscleHistory } from "@shared/training/muscle-history";
-import { buildScoreComparison, type ScoreComparison } from "@shared/training/week-score";
+import { buildScoreComparison, type ScoreComparison, measureEntries, scoreMeasured, type ScoreFormula, type ScoreWeights } from "@shared/training/week-score";
+import { buildWeekBoard, type WeekBoard } from "@shared/training/week-board";
 import { evaluateRollingStepsBonus, evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "@shared/training/steps-bonus";
-import { taipeiDayIndex } from "@shared/training/time";
+import { dayIndexToDate, keyToDayIndex, taipeiDayIndex } from "@shared/training/time";
 import { buildWeeklyReport, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
 import { buildPeriodReport, summarizePeriodReport, type PeriodReport, type PeriodType } from "@shared/training/period-report";
 
@@ -103,6 +104,7 @@ export interface IStorage {
     weekStart: string;
     weekEnd: string;
     totalBaselineValue: number;
+    formula: ScoreFormula;
     weightedTotal: number;
     strengthValue: number;
     cardioValue: number;
@@ -205,6 +207,9 @@ export interface IStorage {
   getStepsBonus(): Promise<StepsBonusDetail>;
   getMuscleHistory(): Promise<MuscleHistory>;
   getScoreComparison(): Promise<ScoreComparison>;
+  /** 計分設定；沒設過公式就是 5.0 的新公式 */
+  getScoring(): Promise<{ formula: ScoreFormula; weights: ScoreWeights }>;
+  getWeekBoard(): Promise<WeekBoard>;
   getCareerOverview(): Promise<{
     weeks: Array<{
       weekStart: string;
@@ -656,8 +661,43 @@ export class DbStorage implements IStorage {
     return deleted;
   }
 
+  async getScoring(): Promise<{ formula: ScoreFormula; weights: ScoreWeights }> {
+    const settings = await this.getAllUserSettings();
+    return {
+      formula: settings['scoreFormula'] === 'old' ? 'old' : 'new',
+      weights: {
+        strength: parseFloat(settings['strengthWeight'] ?? '50'),
+        cardio: parseFloat(settings['cardioWeight'] ?? '30'),
+        activity: parseFloat(settings['activityWeight'] ?? '20'),
+      },
+    };
+  }
+
+  async getWeekBoard(): Promise<WeekBoard> {
+    const [entries, { formula, weights }] = await Promise.all([this.getWorkoutEntries(), this.getScoring()]);
+    return buildWeekBoard(entries, weights, formula);
+  }
+
   // 统计和分析方法
+  // 新公式：三類得分已含配分，totalBaselineValue＝三類相加；舊公式：三類是原始基準值，總分才乘配分
   async getWeeklyStats(weekStart: Date, weekEnd: Date): Promise<WeeklyStats> {
+    const { formula, weights } = await this.getScoring();
+    if (formula === 'new') {
+      const list = (await this.getWorkoutEntries()).filter((e) => {
+        const t = new Date(e.date).getTime();
+        return t >= weekStart.getTime() && t <= weekEnd.getTime();
+      });
+      const parts = scoreMeasured(measureEntries(list), weights, formula);
+      return {
+        weekStart: weekStart.toISOString(),
+        weekEnd: weekEnd.toISOString(),
+        totalBaselineValue: parts.total,
+        entryCount: list.length,
+        strengthValue: parts.strength,
+        cardioValue: parts.cardio,
+        activityValue: parts.activity,
+      };
+    }
     const entries = await this.db
       .select({
         id: workoutEntries.id,
@@ -711,6 +751,22 @@ export class DbStorage implements IStorage {
   }
 
   async getAllWeeklyStats(): Promise<WeeklyStats[]> {
+    if ((await this.getScoring()).formula === 'new') {
+      const board = await this.getWeekBoard();
+      if (board.weeks.every((w) => w.entryCount === 0)) return [];
+      return board.weeks.map((w) => {
+        const start = dayIndexToDate(keyToDayIndex(w.weekStart));
+        return {
+          weekStart: start.toISOString(),
+          weekEnd: this.getWeekEnd(start).toISOString(),
+          totalBaselineValue: w.total,
+          entryCount: w.entryCount,
+          strengthValue: w.parts.strength,
+          cardioValue: w.parts.cardio,
+          activityValue: w.parts.activity,
+        };
+      });
+    }
     const allEntries = await this.db.select().from(workoutEntries);
     if (allEntries.length === 0) return [];
 
@@ -799,6 +855,7 @@ export class DbStorage implements IStorage {
       weekStart: weekStart.toISOString(),
       weekEnd: weekEnd.toISOString(),
       totalBaselineValue,
+      formula: (await this.getScoring()).formula,
       weightedTotal: weeklyStats.totalBaselineValue,
       strengthValue: weeklyStats.strengthValue,
       cardioValue: weeklyStats.cardioValue,
@@ -1703,50 +1760,38 @@ export class DbStorage implements IStorage {
   }
 
   async getWeeklyReport(weekStart?: string) {
-    const [entries, exerciseList, settings] = await Promise.all([
+    const [entries, exerciseList, scoring] = await Promise.all([
       this.getWorkoutEntries(),
       this.getExercises(),
-      this.getAllUserSettings(),
+      this.getScoring(),
     ]);
     return buildWeeklyReport({
       entries,
       exercises: exerciseList,
-      weights: {
-        strength: parseFloat(settings['strengthWeight'] ?? '50'),
-        cardio: parseFloat(settings['cardioWeight'] ?? '30'),
-        activity: parseFloat(settings['activityWeight'] ?? '20'),
-      },
+      ...scoring,
       weekStart,
     });
   }
 
   async getPeriodReport(type: PeriodType, key?: string) {
-    const [entries, exerciseList, settings] = await Promise.all([
+    const [entries, exerciseList, scoring] = await Promise.all([
       this.getWorkoutEntries(),
       this.getExercises(),
-      this.getAllUserSettings(),
+      this.getScoring(),
     ]);
     return buildPeriodReport({
       entries,
       exercises: exerciseList,
-      weights: {
-        strength: parseFloat(settings['strengthWeight'] ?? '50'),
-        cardio: parseFloat(settings['cardioWeight'] ?? '30'),
-        activity: parseFloat(settings['activityWeight'] ?? '20'),
-      },
+      ...scoring,
       type,
       key,
     });
   }
 
-  /** 5.0 新公式與現行公式的逐週比較；只讀不寫，不影響任何既有分數 */
+  /** 新舊公式的逐週比較；只讀不寫 */
   async getScoreComparison() {
-    const [entries, settings] = await Promise.all([this.getWorkoutEntries(), this.getAllUserSettings()]);
-    return buildScoreComparison(entries, {
-      strength: parseFloat(settings['strengthWeight'] ?? '50'),
-      cardio: parseFloat(settings['cardioWeight'] ?? '30'),
-      activity: parseFloat(settings['activityWeight'] ?? '20'),
-    });
+    const [entries, { weights }] = await Promise.all([this.getWorkoutEntries(), this.getScoring()]);
+    return buildScoreComparison(entries, weights);
   }
 
   async getMuscleHistory() {

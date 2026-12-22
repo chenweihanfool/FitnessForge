@@ -87,7 +87,7 @@ export function AcwrCard() {
         <CardTitle className="flex items-center justify-between gap-2 flex-wrap">
           <span className="flex items-center gap-2">
             <HeartPulse className="h-5 w-5" />
-            疲勞風險（ACWR）
+            訓練量增加得多快（ACWR）
           </span>
           {meta && (
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.badge}`} data-testid="badge-acwr-zone">
@@ -144,10 +144,10 @@ export function AcwrCard() {
 
             <Collapsible>
               <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                <Info className="h-3 w-3" />這個指數怎麼算？
+                <Info className="h-3 w-3" />這個比值怎麼算？
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2 space-y-1 text-xs text-muted-foreground">
-                <p>ACWR = 近 7 天訓練量 ÷ 近 28 天的週平均訓練量。訓練量用各項運動的「基準值」加總，步數類活動不計入。</p>
+                <p>ACWR = 近 7 天訓練量 ÷ 近 28 天的週平均訓練量。訓練量用各項運動的單筆數字加總，步數類活動不計入。</p>
                 <p>0.8–1.3 是甜蜜點；1.3–1.5 要注意；超過 1.5 表示這週突然練太多，是運動傷害最常見的危險訊號。低於 0.8 代表最近練得比平常少。</p>
                 <p>這是依訓練量推估的風險參考，不是醫療診斷；身體有明顯疼痛或不適時以身體感受為準。</p>
               </CollapsibleContent>

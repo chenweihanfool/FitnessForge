@@ -25,7 +25,7 @@ type RankingDetailDialogProps = {
 };
 
 const METRIC_LABELS = {
-  total: '總基準值',
+  total: '總分',
   strength: '力量',
   cardio: '有氧',
   activity: '活動量',

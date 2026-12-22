@@ -62,7 +62,7 @@ export default function LoginPage({ isWhitelistDenied, username }: LoginPageProp
             </Button>
           )}
           <p className="text-center text-xs text-muted-foreground">
-            登入後即同意系統記錄您的健身資料
+            登入後即同意系統記錄你的健身資料
           </p>
         </CardContent>
       </Card>

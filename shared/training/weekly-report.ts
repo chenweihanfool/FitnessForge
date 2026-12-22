@@ -16,7 +16,8 @@ import { computeMilestones, DISCIPLINE_DAYS, type MilestoneResult } from "./mile
 import { MUSCLE_FIELDS, countsAsTraining } from "./recovery";
 import { computeStreak, type StreakResult } from "./streak";
 import { evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "./steps-bonus";
-import { dayIndexToKey, taipeiDayIndex } from "./time";
+import { dayIndexToKey, keyToDayIndex, taipeiDayIndex } from "./time";
+import { measureEntries, scoreMeasured, type ScoreFormula } from "./week-score";
 
 // 週報告：把一週的訓練整理成指標、每日分布、肌群變化、個人紀錄與文字觀察。
 // 全部是純函式，吃完整記錄、吐報告，伺服器只負責取資料（個人使用規模，同 routes/training.ts）。
@@ -152,6 +153,8 @@ export interface WeeklyReportInput {
   exercises: Exercise[];
   /** 百分比，對應設定頁的 strengthWeight／cardioWeight／activityWeight */
   weights: { strength: number; cardio: number; activity: number };
+  /** 每週總分用哪套公式；沒給就是舊公式。new 的三類得分已含配分 */
+  formula?: ScoreFormula;
   /** YYYY-MM-DD；沒給就用最近一個已結束的週 */
   weekStart?: string;
   now?: Date;
@@ -162,7 +165,6 @@ export function weekIndexOf(dayIndex: number): number {
   return dayIndex - ((dayIndex + 3) % 7);
 }
 
-const keyToDayIndex = (key: string) => Math.floor(Date.parse(`${key}T00:00:00Z`) / DAY_MS);
 const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -214,12 +216,14 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
     buckets.set(week, bucket);
   }
   buckets.forEach((b) => {
-    b.total = (b.strength * sw + b.cardio * cw + b.activity * aw) / 100;
+    if (input.formula === "new") Object.assign(b, scoreMeasured(measureEntries(b.entries), input.weights, "new"));
+    else b.total = (b.strength * sw + b.cardio * cw + b.activity * aw) / 100;
   });
 
   const weekKeys = Array.from(buckets.keys()).sort((a, b) => a - b);
   const firstWeek = weekKeys[0] ?? currentWeekIdx;
-  const lastWeek = weekKeys[weekKeys.length - 1] ?? currentWeekIdx;
+  // 新公式的總週數一定含這一週，跟首頁同一個名次基準
+  const lastWeek = input.formula === "new" ? currentWeekIdx : (weekKeys[weekKeys.length - 1] ?? currentWeekIdx);
   // 中間沒練的週也算一週，跟 getAllWeeklyStats 一致
   const allWeeks: number[] = [];
   for (let w = firstWeek; w <= lastWeek; w += 7) allWeeks.push(w);
@@ -251,7 +255,8 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   };
 
   const careerAvgTotal = avg(allWeeks.map((w) => scoreOf(w).total));
-  const rank = [...allWeeks].sort((a, b) => scoreOf(b).total - scoreOf(a).total).indexOf(week) + 1;
+  // 同分並列，跟首頁一致
+  const rank = allWeeks.includes(week) ? 1 + allWeeks.filter((w) => scoreOf(w).total > score.total).length : 0;
 
   // ── 肌群 ────────────────────────────────────────────────────────────────
   const totalsByWeek = new Map<number, ReturnType<typeof accumulateMuscleTotals>>();

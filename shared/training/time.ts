@@ -10,3 +10,11 @@ export function taipeiDayIndex(date: Date | string | number): number {
 export function dayIndexToKey(dayIndex: number): string {
   return new Date(dayIndex * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** YYYY-MM-DD → 日索引 */
+export function keyToDayIndex(key: string): number {
+  return Math.round(Date.parse(`${key}T00:00:00Z`) / DAY_MS);
+}
+
+/** 日索引 → 台北當天 00:00 的時間 */
+export const dayIndexToDate = (dayIndex: number): Date => new Date(dayIndex * DAY_MS - TAIPEI_OFFSET_MS);

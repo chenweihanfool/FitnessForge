@@ -14,17 +14,17 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 210 17% 98%;
+  --background: 0 0% 100%;
 
-  --foreground: 209 61% 16%;
+  --foreground: 220 6% 10%;
 
-  --border: 210 8% 88%;
+  --border: 220 5% 88%;
 
-  --card: 0 0% 100%;
+  --card: 60 5% 96%;
 
-  --card-foreground: 209 61% 16%;
+  --card-foreground: 220 6% 10%;
 
-  --card-border: 210 8% 90%;
+  --card-border: 60 4% 93%;
 
   --sidebar: 203 100% 27%;
 
@@ -44,42 +44,42 @@
 
   --popover: 0 0% 100%;
 
-  --popover-foreground: 209 61% 16%;
+  --popover-foreground: 220 6% 10%;
 
-  --popover-border: 210 10% 84%;
+  --popover-border: 220 5% 85%;
 
-  --primary: 14 100% 60%;
+  --primary: 220 6% 10%;
 
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 203 100% 27%;
+  --secondary: 60 4% 92%;
 
-  --secondary-foreground: 0 0% 100%;
+  --secondary-foreground: 220 6% 10%;
 
-  --muted: 210 14% 90%;
+  --muted: 220 6% 90%;
 
-  --muted-foreground: 210 10% 40%;
+  --muted-foreground: 214 5% 37%;
 
-  --accent: 210 16% 88%;
+  --accent: 220 6% 90%;
 
-  --accent-foreground: 209 61% 16%;
+  --accent-foreground: 220 6% 10%;
 
   --destructive: 4 90% 58%;
 
   --destructive-foreground: 0 0% 100%;
 
-  --input: 210 12% 70%;
-  --ring: 14 100% 60%;
-  --chart-1: 17 82% 56%;
-  --chart-2: 213 67% 50%;
-  --chart-3: 158 73% 40%;
+  --input: 220 5% 72%;
+  --ring: 220 6% 10%;
+  --chart-1: 13 84% 45%;
+  --chart-2: 217 76% 46%;
+  --chart-3: 151 82% 26%;
   --chart-4: 4 90% 58%;
   --chart-5: 210 12% 45%;
 
-  --font-sans: Inter, Roboto, sans-serif;
+  --font-sans: "Noto Sans TC", system-ui, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, monospace;
-  --radius: .5rem; /* 8px */
+  --radius: .75rem; /* 8px */
   --shadow-2xs: 0px 1px 2px 0px hsl(210 10% 20% / 0.05);
   --shadow-xs: 0px 1px 3px 0px hsl(210 10% 20% / 0.08);
   --shadow-sm: 0px 2px 4px 0px hsl(210 10% 20% / 0.06), 0px 1px 2px -1px hsl(210 10% 20% / 0.04);
@@ -122,9 +122,9 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
-.muscle-due { fill: hsl(14 100% 60%); }
-.muscle-ok { fill: hsl(158 45% 42%); }
-.muscle-fatigued { fill: hsl(213 45% 48%); }
+.muscle-due { fill: hsl(var(--chart-1)); }
+.muscle-ok { fill: hsl(var(--chart-3)); }
+.muscle-fatigued { fill: hsl(var(--chart-2)); }
 
 .dark {
   --button-outline: rgba(255,255,255, .10);
@@ -136,17 +136,17 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 204 15% 6%;
+  --background: 220 4% 10%;
 
-  --foreground: 210 8% 92%;
+  --foreground: 60 6% 94%;
 
-  --border: 206 10% 17%;
+  --border: 220 5% 22%;
 
-  --card: 204 12% 10%;
+  --card: 216 6% 14%;
 
-  --card-foreground: 210 8% 92%;
+  --card-foreground: 60 6% 94%;
 
-  --card-border: 206 11% 15%;
+  --card-border: 216 6% 17%;
 
   --sidebar: 204 16% 8%;
 
@@ -164,37 +164,37 @@
 
   --sidebar-ring: 14 100% 58%;
 
-  --popover: 204 11% 13%;
+  --popover: 216 6% 13%;
 
-  --popover-foreground: 210 8% 92%;
+  --popover-foreground: 60 6% 94%;
 
-  --popover-border: 206 10% 21%;
+  --popover-border: 220 5% 24%;
 
-  --primary: 14 100% 58%;
+  --primary: 60 6% 94%;
 
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 210 11% 7%;
 
-  --secondary: 206 14% 18%;
+  --secondary: 216 6% 20%;
 
-  --secondary-foreground: 210 8% 92%;
+  --secondary-foreground: 60 6% 94%;
 
-  --muted: 206 11% 16%;
+  --muted: 216 6% 21%;
 
-  --muted-foreground: 210 8% 70%;
+  --muted-foreground: 214 4% 66%;
 
-  --accent: 210 12% 20%;
+  --accent: 216 6% 22%;
 
-  --accent-foreground: 210 8% 92%;
+  --accent-foreground: 60 6% 94%;
 
   --destructive: 4 90% 55%;
 
   --destructive-foreground: 0 0% 100%;
 
-  --input: 210 10% 35%;
-  --ring: 14 100% 58%;
-  --chart-1: 17 70% 50%;
-  --chart-2: 213 76% 56%;
-  --chart-3: 158 71% 36%;
+  --input: 220 5% 36%;
+  --ring: 60 6% 94%;
+  --chart-1: 14 100% 67%;
+  --chart-2: 217 100% 73%;
+  --chart-3: 149 57% 56%;
   --chart-4: 4 90% 65%;
   --chart-5: 210 15% 75%;
 
@@ -235,6 +235,7 @@
   --destructive-border: hsl(var(--destructive));
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
+
 
 @layer base {
   * {

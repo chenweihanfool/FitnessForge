@@ -151,11 +151,8 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          <Shield className="h-7 w-7" />
-          管理員後臺
-        </h1>
-        <p className="text-muted-foreground mt-2">管理可存取系統的使用者白名單</p>
+        <h1 className="text-2xl font-black">管理</h1>
+        <p className="text-muted-foreground mt-2">誰可以登入、動作參數批次匯入、重算訓練量</p>
       </div>
 
       {/* Add user */}
@@ -264,7 +261,7 @@ export default function AdminPage() {
           <CardDescription>
             匯出全部運動項目的完整參數（重量係數、動作係數、強度因子、肌群分配）備份或批次調整，
             調整完再整份匯入覆蓋——匯入只會更新運動項目本身，不會自動套用到歷史記錄，
-            需要的話請在匯入後另外按「重新計算歷史基準值」。
+            需要的話請在匯入後另外按「重新計算歷史訓練量」。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -293,14 +290,14 @@ export default function AdminPage() {
               <AlertDialogTrigger asChild>
                 <Button variant="destructive" disabled={recalcMutation.isPending}>
                   <RefreshCw className="mr-2 h-4 w-4" />
-                  {recalcMutation.isPending ? "計算中…" : "重新計算歷史基準值"}
+                  {recalcMutation.isPending ? "計算中…" : "重新計算歷史訓練量"}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>重新計算所有歷史記錄的基準值？</AlertDialogTitle>
+                  <AlertDialogTitle>重新計算所有歷史記錄的訓練量？</AlertDialogTitle>
                   <AlertDialogDescription>
-                    會用目前運動項目的參數（重量係數、動作係數、強度因子）重新計算「每一筆」歷史運動記錄的基準值並覆蓋寫回，
+                    會用目前運動項目的參數（重量係數、動作係數、強度因子）重新計算「每一筆」歷史運動記錄的訓練量並覆蓋寫回，
                     連帶更新受影響週的肌群統計。這個動作沒有復原功能，請確認運動項目參數已經調整成你要的樣子再執行。
                   </AlertDialogDescription>
                 </AlertDialogHeader>

@@ -196,9 +196,9 @@ export function MuscleRadarCard() {
                     <Radar
                       name="本週複合分"
                       dataKey="pct"
-                      stroke="hsl(var(--primary))"
+                      stroke="hsl(var(--chart-1))"
                       strokeWidth={2}
-                      fill="hsl(var(--primary))"
+                      fill="hsl(var(--chart-1))"
                       fillOpacity={0.25}
                       dot={false}
                     />
@@ -210,7 +210,7 @@ export function MuscleRadarCard() {
                     維持量基準
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block w-5 border-t-2 border-primary" />
+                    <span className="inline-block w-5 border-t-2 border-[hsl(var(--chart-1))]" />
                     本週複合分
                   </span>
                 </div>

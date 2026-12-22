@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Award, HeartPulse, History, Trophy } from "lucide-react";
 import type { RankingData, WeeklyStats } from "@shared/schema";
 import { TrendChart } from "@/components/trend-chart";
-import { AcwrAlert } from "@/components/training/acwr-alert";
+import { FatigueCard } from "@/components/training/fatigue-card";
 import { AcwrCard } from "@/components/training/acwr-card";
 import { RecoveryCard } from "@/components/training/recovery-card";
 import { BestWeekDialog } from "@/components/dashboard/best-week-dialog";
@@ -53,8 +53,7 @@ export default function Dashboard() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">分析</h1>
-          <p className="text-muted-foreground mt-2">查看您的運動資料和進展</p>
+          <h1 className="text-2xl font-black">分析</h1>
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
@@ -78,14 +77,13 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl xl:text-3xl font-bold tracking-tight">分析</h1>
+            <h1 className="text-2xl font-black">分析</h1>
             {rankingData?.currentWeek && (
               <Badge variant="outline" className="rounded-full px-3 py-1 font-normal tabular-nums" data-testid="badge-current-week-range">
                 本週 {formatWeekRange(rankingData.currentWeek.weekStart, rankingData.currentWeek.weekEnd)}
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground mt-1">查看您的運動資料和進展</p>
         </div>
         <div className="w-full sm:w-auto sm:min-w-[24rem] empty:hidden">
           <StepsCard />
@@ -97,7 +95,7 @@ export default function Dashboard() {
       {/* 第一屏：歷史趨勢 + 肌群雷達並排，不用往下捲就能看到兩個主圖 */}
       <div className="flex flex-col gap-4 xl:gap-5 lg:flex-row lg:items-start">
         <div className="min-w-0 space-y-4 empty:hidden lg:flex-[11_1_0%]">
-          {trendData && trendData.length > 1 && <TrendChart data={trendData} title="歷史趨勢" />}
+          {trendData && trendData.length > 1 && <TrendChart data={trendData} title="每週分數" />}
         </div>
         <div className="min-w-0 space-y-4 empty:hidden lg:flex-[10_1_0%]">
           <MuscleRadarCard />
@@ -125,7 +123,6 @@ export default function Dashboard() {
         </TabsList>
 
         <TabsContent value="summary" className="mt-0 space-y-4">
-          <AcwrAlert onShowDetails={() => setActiveTab("advice")} />
           {rankingData && milestones && (
             <WeeklySummaryCard
               rankingData={rankingData}
@@ -140,8 +137,9 @@ export default function Dashboard() {
 
         <TabsContent value="advice" className="mt-0 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
-            <AcwrCard />
+            <FatigueCard />
             <RecoveryCard />
+            <AcwrCard />
           </div>
         </TabsContent>
 

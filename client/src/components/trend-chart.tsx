@@ -108,7 +108,7 @@ export function TrendChart({ data, title }: TrendChartProps) {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <CardTitle>{title || '趨勢分析'}</CardTitle>
-            <CardDescription>每週基準值變化趨勢</CardDescription>
+            <CardDescription>虛線是整體趨勢</CardDescription>
           </div>
           <Badge variant="outline" className={`flex items-center gap-1.5 text-sm px-3 py-1 ${cfg.badgeClass}`}>
             <StatusIcon className="h-3.5 w-3.5" />
@@ -149,7 +149,7 @@ export function TrendChart({ data, title }: TrendChartProps) {
                       {pt.isBest && <p className="text-xs text-amber-500 font-semibold">★ 歷史最佳週</p>}
                       {actualValue && (
                         <p className="text-sm text-muted-foreground">
-                          基準值: <span className="font-semibold text-foreground">{Number(actualValue.value).toFixed(1)}</span>
+                          分數: <span className="font-semibold text-foreground">{Number(actualValue.value).toFixed(1)}</span>
                         </p>
                       )}
                       {trendValue && (
