@@ -31,15 +31,17 @@ test("徒手加 1 下、計秒加 5 秒", () => {
 test("只做到一次、或上次退步，都照上次的份量", () => {
   assert.equal(one({}, [entry("a", 6)]).advice.kind, "repeat");
   assert.equal(one({}, [entry("a", 9), entry("a", 6, { value: 6 })]).advice.kind, "repeat");
+  assert.equal(one({}, [entry("a", 9), entry("a", 6, { value: 9 })]).advice.kind, "repeat", "剛加過量，要再做到一次才加");
 });
 test("上次提早收掉：組數補回前一次的，不會越練越少", () => {
   const p = one({}, [entry("a", 9), entry("a", 6, { sets: 1 })]);
   assert.deepEqual([p.advice.kind, p.sets.length], ["repeat", 3]);
 });
 test("隔太久先減量；負荷偏高不加", () => {
-  const ease = one({}, [entry("a", 33), entry("a", 30)]);
-  assert.equal(ease.advice.kind, "ease");
-  assert.equal(ease.sets[0].weight, 7.5);
+  const at = (kg: number) => one({}, [33, 30].map((d) => entry("a", d, { loadKg: kg, weightFactor: 60 + kg })));
+  assert.equal(at(20).advice.kind, "ease");
+  assert.deepEqual(at(20).sets[0], { weight: 17.5, reps: 8 });
+  assert.deepEqual(at(5).sets[0], { weight: 5, reps: 7 }, "太輕減不動一格：改少 1 下，不會減半");
   const hold = one({}, [entry("a", 9), entry("a", 6)], "caution");
   assert.equal(hold.advice.kind, "hold");
   assert.equal(hold.sets[0].weight, 10);

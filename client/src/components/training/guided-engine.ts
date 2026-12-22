@@ -43,7 +43,8 @@ export function useGuidedEngine({
   /** 換動作時要變，才會重新報「第 1 組」 */
   announceKey?: string;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  // 只用來觸發重繪；顯示時間一律取當下，剛進休息的第一格才不會用到舊時間
+  const [, setNow] = useState(0);
   const rest = useRestTimerState();
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -108,5 +109,5 @@ export function useGuidedEngine({
     return () => window.clearInterval(id);
   }, [session.phase]);
 
-  return { now, rest };
+  return { now: Date.now(), rest };
 }

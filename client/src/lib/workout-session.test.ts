@@ -61,6 +61,11 @@ test("調整重量會帶到後面還沒做的組，做完的不動", () => {
   assert.deepEqual(g.sets.map((x) => x.weight), [10, 17.5, 22.5]);
   assert.deepEqual(adjustFromCurrent(g, "weight", -100).sets.map((x) => x.weight), [10, 0, 0]);
 });
+test("隔天才結束：記錄時間與總時間算到最後一組", () => {
+  const s = endWorkout(done(make(plan("a"))), T + 86_400_000);
+  assert.equal(toWorkoutPayload(s.items[0])!.date, new Date(T).toISOString());
+  assert.equal(summarize(s).minutes, 1);
+});
 test("延後：移到最後；已經做過一組就不能延後", () => {
   const s = make(plan("a"), plan("b"));
   assert.deepEqual(postponeCurrent(s).items.map((i) => i.plan.exerciseId), ["b", "a"]);

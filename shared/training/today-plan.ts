@@ -88,7 +88,7 @@ const isTimed = (unit: string) => /秒|sec/i.test(unit);
 const clampSets = (n: number | null | undefined) => (n && Number.isFinite(n) ? Math.min(10, Math.max(1, Math.round(n))) : 1);
 
 interface LastDays {
-  /** 最近兩個訓練日用同樣負重、次數與組數都沒退步 */
+  /** 最近兩個訓練日負重與次數都相同、組數沒退步（剛加過量的那次不算，要再做到一次） */
   heldTwice: boolean;
   /** 再前一個訓練日的組數（沒有就 0） */
   prevSets: number;
@@ -103,7 +103,7 @@ function lastTwoDays(entries: TodayEntry[], defaultLoad: number): LastDays {
   if (days.length < 2) return { heldTwice: false, prevSets: 0 };
   const [prev, last] = days.slice(-2);
   const sameLoad = Math.abs((last.weightFactor ?? defaultLoad) - (prev.weightFactor ?? defaultLoad)) < 0.01;
-  return { prevSets: prev.sets ?? 1, heldTwice: sameLoad && last.value >= prev.value - 0.01 && (last.sets ?? 1) >= (prev.sets ?? 1) };
+  return { prevSets: prev.sets ?? 1, heldTwice: sameLoad && Math.abs(last.value - prev.value) < 0.01 && (last.sets ?? 1) >= (prev.sets ?? 1) };
 }
 
 /** 單一動作的菜單與建議 */
@@ -183,13 +183,18 @@ export function buildPlanItem(
 
   const loaded = sets.some((s) => s.weight > 0);
   const addReps = (n: number) => sets.map((s) => ({ ...s, reps: Math.max(1, s.reps + n) }));
-  const lighter = () => sets.map((s) => ({ ...s, weight: Math.max(0, Math.floor((s.weight * 0.9) / WEIGHT_STEP) * WEIGHT_STEP) }));
+  // 減約 10%，取最接近的 2.5 kg 倍數；重量太輕、減不動一格的就維持原重量（只會往下，不會變 0 或變重）
+  const lighter = sets.map((s) => {
+    const w = Math.round((s.weight * 0.9) / WEIGHT_STEP) * WEIGHT_STEP;
+    return { ...s, weight: w > 0 && w < s.weight ? w : s.weight };
+  });
+  const canLighten = lighter.some((s, i) => s.weight < sets[i].weight);
   const plateau = computeExerciseDetail(exercise, entries, today).plateau;
 
   let advice: PlanItem["advice"];
   if (last.daysAgo > LAYOFF_DAYS) {
     advice = { kind: "ease", text: `隔了 ${last.daysAgo} 天，先減一點找回手感` };
-    sets = loaded ? lighter() : addReps(timed ? -5 : -1);
+    sets = canLighten ? lighter : addReps(timed ? -5 : -1);
   } else if (highLoad) {
     advice = { kind: "hold", text: "最近負荷偏高，先維持不加" };
   } else if (heldTwice) {
@@ -204,8 +209,8 @@ export function buildPlanItem(
       sets = addReps(1);
     }
   } else if (plateau.status === "plateau" && loaded) {
-    advice = { kind: "change", text: "停滯一陣子了，減 10% 重量、每組多 2 下" };
-    sets = lighter().map((s) => ({ ...s, reps: s.reps + 2 }));
+    advice = { kind: "change", text: canLighten ? "停滯一陣子了，重量減一點、每組多 2 下" : "停滯一陣子了，重量不變、每組多 2 下" };
+    sets = lighter.map((s) => ({ ...s, reps: s.reps + 2 }));
   } else {
     advice = { kind: "repeat", text: short > 0 ? `上次少做 ${short} 組，這次補回來` : "照上次的份量再做一次" };
   }

@@ -132,7 +132,6 @@ function Active({ session }: { session: WorkoutSession }) {
               variant="outline"
               onClick={() => {
                 setAskExit(false);
-                if (!anyDone) return closeEmpty();
                 dispatchWorkout((s) => endWorkout(s, Date.now()));
               }}
               data-testid="workout-end"
@@ -145,12 +144,6 @@ function Active({ session }: { session: WorkoutSession }) {
       </AlertDialog>
     </>
   );
-}
-
-/** 一組都沒做：先標成結束（全部跳過），再直接收掉，不進結果頁 */
-function closeEmpty() {
-  dispatchWorkout((s) => endWorkout(s, Date.now()));
-  closeWorkout();
 }
 
 function Adjuster({ label, value, unit, onMinus, onPlus, testId }: { label: string; value: number; unit: string; onMinus: () => void; onPlus: () => void; testId: string }) {

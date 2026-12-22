@@ -19,6 +19,8 @@ export interface SessionItem {
   guided: GuidedState;
   status: ItemStatus;
   doneAt: string | null;
+  /** 最後一組完成的時間；隔天才回來結束，記錄仍算在實際練的那天 */
+  lastSetAt: number | null;
   save: SaveState | null;
 }
 
@@ -44,6 +46,7 @@ export function createWorkout(plans: PlanItem[], before: TodayMuscle[], now: num
       guided: startSession(plan.sets.map((s) => ({ weight: s.weight, target: s.reps, actual: null }))),
       status: "todo",
       doneAt: null,
+      lastSetAt: null,
       save: null,
     })),
     index: 0,
@@ -65,10 +68,13 @@ function settleCurrent(s: WorkoutSession, now: number): WorkoutSession {
   const item = currentItem(s);
   if (!item || item.status !== "todo") return s;
   const has = completedRows(item.guided).length > 0;
-  return replaceCurrent(s, { ...item, status: has ? "done" : "skipped", doneAt: has ? new Date(now).toISOString() : null });
+  return replaceCurrent(s, { ...item, status: has ? "done" : "skipped", doneAt: has ? new Date(item.lastSetAt ?? now).toISOString() : null });
 }
 
-const finishAll = (s: WorkoutSession, now: number): WorkoutSession => ({ ...s, phase: "done", endedAt: now });
+const finishAll = (s: WorkoutSession, now: number): WorkoutSession => {
+  const last = Math.max(0, ...s.items.map((i) => i.lastSetAt ?? 0));
+  return { ...s, phase: "done", endedAt: last || now };
+};
 
 /** 更新目前動作的組別狀態；最後一組完成就收掉這個動作，進動作間休息或結束 */
 export function updateGuided(s: WorkoutSession, fn: (g: GuidedState) => GuidedState, now: number): WorkoutSession {
@@ -76,7 +82,8 @@ export function updateGuided(s: WorkoutSession, fn: (g: GuidedState) => GuidedSt
   if (s.phase !== "work" || !item || item.status !== "todo") return s;
   const guided = fn(item.guided);
   if (guided === item.guided) return s;
-  const next = replaceCurrent(s, { ...item, guided });
+  const progressed = completedRows(guided).length > completedRows(item.guided).length;
+  const next = replaceCurrent(s, { ...item, guided, lastSetAt: progressed ? now : item.lastSetAt });
   if (guided.phase !== "finished") return next;
   const settled = settleCurrent(next, now);
   return nextTodoIndex(settled) >= 0 ? { ...settled, phase: "between" } : finishAll(settled, now);

@@ -88,6 +88,11 @@ export function dispatchWorkout(fn: (s: WorkoutSession) => WorkoutSession) {
   // 休息計時器要在畫面更新前就位，跟練畫面才不會誤判成「休息已經結束」
   if (next.phase === "between" && prev.phase !== "between") startRest();
   else if (next.phase !== prev.phase || next.index !== prev.index) stopRest();
+  // 一組都沒做就結束（取消或全部跳過）：沒有結果可看，直接收掉
+  if (next.phase === "done" && next.items.every((i) => i.status !== "done")) {
+    set({ session: null, open: false });
+    return;
+  }
   set({ ...state, session: next });
   commit();
 }
@@ -114,6 +119,16 @@ export function minimizeWorkout() {
 export function closeWorkout() {
   stopRest();
   set({ session: state.session && !isSettled(state.session) ? state.session : null, open: false });
+}
+
+// 同時開兩個分頁：跟著另一個分頁的進度走，免得舊進度蓋掉新做完的組
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    const session = read();
+    state = { session, open: state.open && session !== null };
+    listeners.forEach((l) => l());
+  });
 }
 
 // 開啟 App 時補送上次沒確認寫入的動作
