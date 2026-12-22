@@ -108,7 +108,7 @@ function FatigueSection({ data }: { data: ScoreComparison }) {
                 ? "今天正常練都不會超過。"
                 : f.roomToday === 0
                   ? "今天的量已經接近上限，再練就會偏累。"
-                  : `今天再練 ${int(f.roomToday / FATIGUE_RULES.minutesPerSet)} 組重訓，或快走 ${int(f.roomToday)} 分鐘，還在正常範圍。`}
+                  : `今天再練 ${Math.floor(f.roomToday / FATIGUE_RULES.minutesPerSet)} 組重訓，或快走 ${int(f.roomToday)} 分鐘，還在正常範圍。`}
             </p>
           )}
         </div>
@@ -120,8 +120,8 @@ function FatigueSection({ data }: { data: ScoreComparison }) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
               <ReferenceArea y1={FATIGUE_RULES.low} y2={FATIGUE_RULES.high} fill="hsl(var(--chart-3))" fillOpacity={0.14} />
               <ReferenceArea y1={FATIGUE_RULES.over} y2={100} fill="hsl(var(--chart-4))" fillOpacity={0.14} />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={32} />
-              <YAxis domain={[0, 100]} ticks={[0, 40, 65, 75, 100]} tick={{ fontSize: 11 }} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} minTickGap={32} />
+              <YAxis domain={[0, 100]} ticks={[0, 40, 65, 75, 100]} interval={0} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
               <Tooltip
                 contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6, fontSize: 12 }}
                 formatter={(v) => [v, "疲勞指數"]}
@@ -133,7 +133,7 @@ function FatigueSection({ data }: { data: ScoreComparison }) {
       )}
       <p className="text-sm text-muted-foreground">
         50 代表跟平常一樣，65 以上偏累，75 以上過量。重訓和有氧合在一起算，走路的步數不算。現行的判定是「
-        {OLD_ZONE[data.oldFatigue.zone]}」{data.oldFatigue.ratio !== null && `（比值 ${data.oldFatigue.ratio}）`}。
+        {OLD_ZONE[data.oldFatigue.zone]}」{data.oldFatigue.zone !== "insufficient" && data.oldFatigue.ratio !== null && `（比值 ${data.oldFatigue.ratio}）`}。
       </p>
       <p className="text-xs text-muted-foreground">這是訓練量的提醒，不是受傷預測；身體不舒服時以感覺為準。</p>
     </Section>

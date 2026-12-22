@@ -40,6 +40,17 @@ test("熱身組：動作強度加外加負重低於最重一組七成就不算",
   assert.equal(strengthSets(entry({ name: "深蹲", weightFactor: 60 }, { setDetails: d([0, 10, 20]) }))?.sets, 3);
   assert.equal(strengthSets(entry({ name: "壞資料" }, { setDetails: "{oops" }))?.sets, 3);
 });
+test("舊格式明細存的是合計強度，不能再加一次動作強度", () => {
+  const setDetails = JSON.stringify([{ weight: 65, reps: 8 }, { weight: 100, reps: 8 }]);
+  assert.equal(strengthSets(entry({ name: "深蹲", weightFactor: 60 }, { weightFactor: 82.5, setDetails }))?.sets, 1);
+  const added = JSON.stringify([{ weight: 5, reps: 8 }, { weight: 40, reps: 8 }]); // 65 / 100
+  assert.equal(strengthSets(entry({ name: "深蹲", weightFactor: 60 }, { weightFactor: 82.5, setDetails: added }))?.sets, 1);
+});
+test("日期填到未來週的記錄不列入", () => {
+  const now = new Date("2026-12-23T04:00:00Z");
+  const r = buildScoreComparison([entry({ name: "深蹲" }, { date: now }), entry({ name: "深蹲" }, { date: new Date("2027-01-20T04:00:00Z") })], W, now);
+  assert.deepEqual(r.weeks.map((w) => w.weekStart), ["2026-12-21"]);
+});
 test("沒填組數：總次數很大就推估並標示，一般一組照算一組", () => {
   assert.deepEqual(strengthSets(entry({ name: "伏地挺身" }, { value: 85, sets: null })), { sets: 8.5, estimated: true });
   assert.deepEqual(strengthSets(entry({ name: "伏地挺身" }, { value: 12, sets: null })), { sets: 1, estimated: false });

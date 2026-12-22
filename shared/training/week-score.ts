@@ -76,7 +76,12 @@ export function strengthSets(e: ScoreEntry): { sets: number; estimated: boolean 
 
   const details = parseDetails(e.setDetails);
   if (details) {
-    const loads = details.map((d) => (weightFactor || 0) + d.weight);
+    // 這筆的動作強度 = 合計強度 − 明細平均；相減約為 0 是舊格式（明細直接存合計強度），不能再加一次
+    // （同 today-plan.ts 的相容判斷）
+    const reps = details.reduce((t, d) => t + d.reps, 0);
+    const avg = details.reduce((t, d) => t + d.weight * d.reps, 0) / reps;
+    const base = e.weightFactor != null ? Math.max(0, e.weightFactor - avg) : weightFactor || 0;
+    const loads = details.map((d) => base + d.weight);
     const top = Math.max(...loads);
     const working = loads.filter((l) => l >= top * SCORE_RULES.warmupRatio).length;
     return { sets: working * credit, estimated: false };
@@ -96,7 +101,7 @@ function parseDetails(raw: string | null): { weight: number; reps: number }[] | 
   try {
     const rows = JSON.parse(raw);
     if (!Array.isArray(rows)) return null;
-    const ok = rows.filter((r) => r && Number.isFinite(r.weight) && r.reps > 0);
+    const ok = rows.filter((r) => r && Number.isFinite(r.weight) && r.weight >= 0 && r.reps > 0);
     return ok.length ? ok : null;
   } catch {
     return null;
@@ -200,7 +205,8 @@ export interface ScoreComparison {
 const weekStartOf = (day: number) => day - ((day + 3) % 7);
 
 export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeights, today: Date = new Date()): ScoreComparison {
-  const thisWeek = weekStartOf(taipeiDayIndex(today));
+  const todayIdx = taipeiDayIndex(today);
+  const thisWeek = weekStartOf(todayIdx);
   type Acc = { sets: number; minutes: number; credit: number; km: number; estimated: boolean; old: ScoreWeights };
   const acc = new Map<number, Acc>();
   const runWalk: (RunWalkSession & { t: number })[] = [];
@@ -208,7 +214,9 @@ export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeight
   const daily = new Map<number, number>();
 
   for (const e of entries) {
-    const week = weekStartOf(taipeiDayIndex(e.date));
+    const day = taipeiDayIndex(e.date);
+    const week = weekStartOf(day);
+    if (week > thisWeek) continue; // 日期填到未來週的不比
     let a = acc.get(week);
     if (!a) acc.set(week, (a = { sets: 0, minutes: 0, credit: 0, km: 0, estimated: false, old: { strength: 0, cardio: 0, activity: 0 } }));
 
@@ -219,7 +227,6 @@ export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeight
 
     const s = strengthSets(e);
     const c = cardioCredit(e);
-    const day = taipeiDayIndex(e.date);
     const load = fatigueLoad(s?.sets ?? 0, c?.credit ?? 0);
     if (load > 0) daily.set(day, (daily.get(day) ?? 0) + load);
     if (s) {
@@ -254,7 +261,7 @@ export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeight
   const fatigue = computeFatigue(daily, today);
   if (acc.size === 0) return { weights, weeks: [], share: { old: empty, next: empty }, runWalk: [], fatigue, oldFatigue, unscored: [] };
   const allDays = new Map(computeFatigue(daily, today, Infinity).series.map((p) => [p.date, p.index]));
-  const todayKey = dayIndexToKey(taipeiDayIndex(today));
+  const todayKey = dayIndexToKey(todayIdx);
 
   const stepsId = entries.find((e) => e.exercise.name === STEPS_NAME)?.exerciseId;
   const steps = stepsId ? weeklyDailySteps(entries, stepsId) : new Map<number, number>();
