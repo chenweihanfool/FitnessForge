@@ -168,6 +168,11 @@ export function speak(text: string, interrupt = true) {
   }
 }
 
+/** 唸動作名稱這類任意文字：預錄音檔只有數字與固定詞，沒有語音合成就不唸（免得只唸出其中一個字） */
+export function speakFreeText(text: string, interrupt = false) {
+  if (zhVoice()) speak(text, interrupt);
+}
+
 export function stopSpeaking() {
   try {
     if (synthAvailable()) window.speechSynthesis.cancel();

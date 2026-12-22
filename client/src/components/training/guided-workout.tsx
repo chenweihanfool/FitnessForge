@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Check, Minus, Plus, Play, SkipForward, Square, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatRemaining } from "@/lib/rest-timer";
@@ -8,7 +8,6 @@ import {
   completeCurrent,
   completedRows,
   currentSet,
-  finishRestAndGo,
   isTimedUnit,
   startSession,
   startTimed,
@@ -17,17 +16,9 @@ import {
   type GuidedSet,
   type GuidedState,
 } from "@/lib/guided-session";
-import {
-  addRestSeconds,
-  getRestState,
-  playAlert,
-  readRestSeconds,
-  restRemainingMs,
-  startRest,
-  stopRest,
-  useRestTimerState,
-} from "@/components/training/rest-timer";
-import { VOICE_KEY, cueFor, displaySeconds, readVoiceEnabled, spokenDuration } from "@/lib/voice-count";
+import { addRestSeconds, restRemainingMs, stopRest } from "@/components/training/rest-timer";
+import { useGuidedEngine, useWakeLock } from "@/components/training/guided-engine";
+import { VOICE_KEY, readVoiceEnabled } from "@/lib/voice-count";
 import { speak, stopSpeaking, voiceSupported } from "@/components/training/voice";
 
 // 全螢幕逐組跟練：一組一組做，次數動作按「完成這組」、秒數動作倒數計時，
@@ -42,23 +33,6 @@ interface GuidedWorkoutProps {
   /** 「加一組」要帶入的值（沿用 nextSetRow 的規則） */
   suggestNext: (done: { weight: number; reps: number }[]) => { weight: number; target: number };
   onClose: (rows: { weight: number; reps: number }[]) => void;
-}
-
-function useWakeLock() {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    const request = () => {
-      nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
-    };
-    request();
-    const onVisible = () => document.visibilityState === "visible" && request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      lock?.release().catch(() => {});
-    };
-  }, []);
 }
 
 function Stepper({
@@ -103,72 +77,10 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
   const [session, setSession] = useState<GuidedState>(() =>
     startSession(plan.length ? plan : [{ weight: 0, target: timed ? 30 : 10, actual: null }]),
   );
-  const [now, setNow] = useState(() => Date.now());
-  const rest = useRestTimerState();
   const [voiceOn, setVoiceOn] = useState(() => readVoiceEnabled());
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
   useWakeLock();
-  useEffect(() => () => stopSpeaking(), []);
 
-  // 每一組開始時報「第 N 組」（秒數組另報目標秒數）；排在「休息結束」後面唸
-  const announced = useRef<string>("");
-  useEffect(() => {
-    const cur = currentSet(session);
-    if (!cur || (session.phase !== "ready" && session.phase !== "running")) return;
-    const key = `${session.index}`;
-    if (announced.current === key) return;
-    announced.current = key;
-    if (session.phase === "running") speak(`第 ${session.index + 1} 組，開始，${spokenDuration(cur.target)}`, false);
-    else speak(`第 ${session.index + 1} 組，${timed ? spokenDuration(cur.target) : `${cur.target} ${unit || "下"}`}`, false);
-  }, [session.phase, session.index]);
-
-  // 秒數組倒數：語音讀秒；時間到嗶聲並自動完成
-  useEffect(() => {
-    if (session.phase !== "running") return;
-    let lastSpoken: number | null = null;
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNow(t);
-      const cur = sessionRef.current;
-      const left = timedRemainingMs(cur, t);
-      if (left <= 0) {
-        playAlert();
-        speak("完成");
-        setSession((s) => stopTimed(s, t));
-        return;
-      }
-      const sec = displaySeconds(left);
-      const cue = cueFor(sec, currentSet(cur)?.target ?? 0, lastSpoken);
-      lastSpoken = sec;
-      if (cue) speak(cue);
-    }, 200);
-    return () => window.clearInterval(id);
-  }, [session.phase]);
-
-  // 進入休息就開始組間休息倒數；休息時間到（計時器變 done）就換下一組
-  const prevPhase = useRef(session.phase);
-  useEffect(() => {
-    if (session.phase === "rest" && prevPhase.current !== "rest") startRest(readRestSeconds());
-    prevPhase.current = session.phase;
-  }, [session.phase]);
-  useEffect(() => {
-    if (session.phase !== "rest") return;
-    // 用最新的計時器狀態判斷：剛進休息的同一次渲染裡 rest 還是舊值（idle），不能當成休息結束
-    const live = getRestState();
-    if (live.status === "done" || live.status === "idle") {
-      if (live.status === "done") stopRest();
-      // 不用再按「開始」：秒數動作直接開始倒數，次數動作直接進「做這組」
-      setSession((s) => finishRestAndGo(s, timed, Date.now()));
-    }
-  }, [rest.status, session.phase]);
-
-  // 休息倒數的畫面更新
-  useEffect(() => {
-    if (session.phase !== "rest") return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [session.phase]);
+  const { now, rest } = useGuidedEngine({ session, update: setSession, timed, unit });
 
   const set = currentSet(session);
   const total = session.sets.length;

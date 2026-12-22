@@ -123,11 +123,17 @@ export function playAlert() {
   }
 }
 
+let quietToast = false;
+/** 整場跟練開著時畫面本身就會切到下一組，不再另外跳提示蓋住標頭 */
+export function setRestToastQuiet(quiet: boolean) {
+  quietToast = quiet;
+}
+
 /** 時間到：震動、嗶三聲、提示訊息；頁面在背景且已允許通知時另發系統通知 */
 function notifyRestOver() {
   playAlert();
   speak("休息結束");
-  toast({ title: "休息結束", description: "可以開始下一組了" });
+  if (!quietToast) toast({ title: "休息結束", description: "可以開始下一組了" });
   if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
     try {
       new Notification("休息結束", { body: "可以開始下一組了", tag: "ff-rest-timer" });

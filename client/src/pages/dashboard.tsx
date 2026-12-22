@@ -53,7 +53,7 @@ export default function Dashboard() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">儀表板</h1>
+          <h1 className="text-3xl font-bold">分析</h1>
           <p className="text-muted-foreground mt-2">查看您的運動資料和進展</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -78,7 +78,7 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl xl:text-3xl font-bold tracking-tight">儀表板</h1>
+            <h1 className="text-2xl xl:text-3xl font-bold tracking-tight">分析</h1>
             {rankingData?.currentWeek && (
               <Badge variant="outline" className="rounded-full px-3 py-1 font-normal tabular-nums" data-testid="badge-current-week-range">
                 本週 {formatWeekRange(rankingData.currentWeek.weekStart, rankingData.currentWeek.weekEnd)}

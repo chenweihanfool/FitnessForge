@@ -1,4 +1,4 @@
-import { Home, Dumbbell, BarChart3, FileUp, FileDown, FileText, CalendarRange, Settings, Trophy, Star, Shield, User } from "lucide-react";
+import { Activity, Home, Dumbbell, BarChart3, FileUp, FileDown, FileText, CalendarRange, Settings, Trophy, Star, Shield, User } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { RankingData } from "@shared/schema";
@@ -19,7 +19,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 const menuItems = [
-  { title: "儀表板", url: "/", icon: Home },
+  { title: "今天", url: "/", icon: Home },
+  { title: "分析", url: "/analysis", icon: Activity },
   { title: "運動管理", url: "/exercises", icon: Dumbbell },
   { title: "資料記錄", url: "/entries", icon: BarChart3 },
   { title: "週報告", url: "/report", icon: FileText },
@@ -67,7 +68,7 @@ export function AppSidebar() {
                 const isActive = location === item.url;
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={isActive} data-testid={`nav-${item.url === "/" ? "dashboard" : item.url.slice(1)}`}>
+                    <SidebarMenuButton asChild isActive={isActive} data-testid={`nav-${item.url === "/" ? "today" : item.url.slice(1)}`}>
                       <Link href={item.url}>
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>

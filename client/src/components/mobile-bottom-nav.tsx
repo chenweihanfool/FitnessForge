@@ -1,10 +1,10 @@
-import { BarChart3, FileText, Home, Plus, Trophy } from "lucide-react";
+import { Activity, BarChart3, Home, Plus, Trophy } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const ITEMS = [
-  { title: "儀表板", url: "/", icon: Home },
+  { title: "今天", url: "/", icon: Home },
   { title: "記錄", url: "/entries", icon: BarChart3 },
-  { title: "週報告", url: "/report", icon: FileText },
+  { title: "分析", url: "/analysis", icon: Activity },
   { title: "生涯", url: "/career", icon: Trophy },
 ];
 
@@ -20,7 +20,7 @@ export function MobileBottomNav({ onQuickAdd }: { onQuickAdd: () => void }) {
         href={item.url}
         aria-current={active ? "page" : undefined}
         className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}
-        data-testid={`mobile-nav-${item.url === "/" ? "dashboard" : item.url.slice(1)}`}
+        data-testid={`mobile-nav-${item.url === "/" ? "today" : item.url.slice(1)}`}
       >
         <item.icon className="h-5 w-5" />
         {item.title}
