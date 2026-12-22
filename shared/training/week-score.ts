@@ -1,9 +1,9 @@
-// 5.0 的每週總分（草案，只用來跟現行公式比較，尚未套用到任何既有分數）。
+// 5.0 的每週總分（user_settings.scoreFormula = "new"，預設）。舊公式仍可換回。
 //
-// 現行總分是三類基準值乘權重再相加，三類的單位不同，活動量設 20% 實際只占約 4%。
+// 舊總分是三類基準值乘權重再相加，三類的單位不同，活動量設 20% 實際只占約 4%。
 // 新算法先把每一類換成「做到達標量的幾倍」，再套同一條遞減曲線：
 //   剛好達標 → 拿滿該類權重；超過仍加分但越加越少（上限約 1.58 倍）。
-// 全部從原始記錄重算，不讀 baselineValue，所以舊分數完全不受影響。
+// 全部從原始記錄重算，不讀 baselineValue，所以換公式不用改任何記錄。
 
 import { splitBaselineByCategory } from "../baseline";
 import type { WorkoutEntryWithExercise } from "../schema";
@@ -159,6 +159,59 @@ export function cardioCredit(e: ScoreEntry): CardioCredit | null {
   return { minutes, credit: minutes * factor, km: 0, runShare: null, estimated };
 }
 
+export interface Measured {
+  sets: number;
+  /** 有氧實際分鐘／換算後的當量分鐘 */
+  minutes: number;
+  credit: number;
+  km: number;
+  estimated: boolean;
+  /** 日均總步數／扣掉跑走之後；沒有步數記錄為 null */
+  dailySteps: number | null;
+  otherSteps: number | null;
+  /** 舊公式的各類基準值（未乘配分） */
+  old: ScoreWeights;
+}
+
+/** 一段期間（通常是一週）的記錄 → 兩種公式要用的量 */
+export function measureEntries(entries: ScoreEntry[]): Measured {
+  const m: Measured = { sets: 0, minutes: 0, credit: 0, km: 0, estimated: false, dailySteps: null, otherSteps: null, old: { strength: 0, cardio: 0, activity: 0 } };
+  for (const e of entries) {
+    const share = splitBaselineByCategory(e.exercise, e.baselineValue ?? 0);
+    m.old.strength += share.strength;
+    m.old.cardio += share.cardio;
+    m.old.activity += share.activity;
+    const s = strengthSets(e);
+    const c = s ? null : cardioCredit(e);
+    if (s) {
+      m.sets += s.sets;
+      m.estimated ||= s.estimated;
+    } else if (c) {
+      m.minutes += c.minutes;
+      m.credit += c.credit;
+      m.km += c.km;
+      m.estimated ||= c.estimated;
+    }
+  }
+  const stepsId = entries.find((e) => e.exercise.name === STEPS_NAME)?.exerciseId;
+  const steps = stepsId ? Array.from(weeklyDailySteps(entries, stepsId).values()) : [];
+  if (steps.length) {
+    m.dailySteps = steps.reduce((a, b) => a + b, 0) / steps.length;
+    m.otherSteps = Math.max(0, m.dailySteps - (m.km * SCORE_RULES.stepsPerKm) / 7);
+  }
+  return m;
+}
+
+export const oldScore = (old: ScoreWeights, w: ScoreWeights): ScoreParts =>
+  sumParts({ strength: (old.strength * w.strength) / 100, cardio: (old.cardio * w.cardio) / 100, activity: (old.activity * w.activity) / 100 });
+
+export type ScoreFormula = "new" | "old";
+
+/** 一段期間的得分（各類都已含配分，相加就是總分） */
+export function scoreMeasured(m: Measured, w: ScoreWeights, formula: ScoreFormula): ScoreParts {
+  return formula === "old" ? oldScore(m.old, w) : newScore(m.sets, m.credit, m.otherSteps, w);
+}
+
 export interface ComparisonWeek {
   weekStart: string;
   /** 還沒結束的這一週 */
@@ -202,55 +255,47 @@ export interface ScoreComparison {
   unscored: string[];
 }
 
-const weekStartOf = (day: number) => day - ((day + 3) % 7);
+/** 每天的疲勞負荷；key = 台北日索引 */
+export function dailyLoads(entries: ScoreEntry[]): Map<number, number> {
+  const daily = new Map<number, number>();
+  for (const e of entries) {
+    const s = strengthSets(e);
+    const load = fatigueLoad(s?.sets ?? 0, s ? 0 : (cardioCredit(e)?.credit ?? 0));
+    const day = taipeiDayIndex(e.date);
+    if (load > 0) daily.set(day, (daily.get(day) ?? 0) + load);
+  }
+  return daily;
+}
+
+export const weekStartOf = (day: number) => day - ((day + 3) % 7);
 
 export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeights, today: Date = new Date()): ScoreComparison {
   const todayIdx = taipeiDayIndex(today);
   const thisWeek = weekStartOf(todayIdx);
-  type Acc = { sets: number; minutes: number; credit: number; km: number; estimated: boolean; old: ScoreWeights };
-  const acc = new Map<number, Acc>();
+  const byWeek = new Map<number, ScoreEntry[]>();
   const runWalk: (RunWalkSession & { t: number })[] = [];
   const unscored = new Set<string>();
-  const daily = new Map<number, number>();
+  const daily = dailyLoads(entries);
 
   for (const e of entries) {
-    const day = taipeiDayIndex(e.date);
-    const week = weekStartOf(day);
+    const week = weekStartOf(taipeiDayIndex(e.date));
     if (week > thisWeek) continue; // 日期填到未來週的不比
-    let a = acc.get(week);
-    if (!a) acc.set(week, (a = { sets: 0, minutes: 0, credit: 0, km: 0, estimated: false, old: { strength: 0, cardio: 0, activity: 0 } }));
-
-    const share = splitBaselineByCategory(e.exercise, e.baselineValue ?? 0);
-    a.old.strength += share.strength;
-    a.old.cardio += share.cardio;
-    a.old.activity += share.activity;
-
-    const s = strengthSets(e);
+    byWeek.get(week)?.push(e) ?? byWeek.set(week, [e]);
+    if (strengthSets(e)) continue;
     const c = cardioCredit(e);
-    const load = fatigueLoad(s?.sets ?? 0, c?.credit ?? 0);
-    if (load > 0) daily.set(day, (daily.get(day) ?? 0) + load);
-    if (s) {
-      a.sets += s.sets;
-      a.estimated ||= s.estimated;
-    } else if (c) {
-      a.minutes += c.minutes;
-      a.credit += c.credit;
-      a.km += c.km;
-      a.estimated ||= c.estimated;
-      if (c.runShare !== null && !c.estimated) {
-        runWalk.push({
-          t: new Date(e.date).getTime(),
-          date: dayIndexToKey(taipeiDayIndex(e.date)),
-          name: e.exercise.name,
-          minutes: c.minutes,
-          km: c.km,
-          kmh: c.km / (c.minutes / 60),
-          runShare: c.runShare,
-          credit: c.credit,
-        });
-      }
-    } else if (e.exercise.category !== "活动量") {
-      unscored.add(e.exercise.name);
+    if (!c) {
+      if (e.exercise.category !== "活动量") unscored.add(e.exercise.name);
+    } else if (c.runShare !== null && !c.estimated) {
+      runWalk.push({
+        t: new Date(e.date).getTime(),
+        date: dayIndexToKey(taipeiDayIndex(e.date)),
+        name: e.exercise.name,
+        minutes: c.minutes,
+        km: c.km,
+        kmh: c.km / (c.minutes / 60),
+        runShare: c.runShare,
+        credit: c.credit,
+      });
     }
   }
 
@@ -259,38 +304,28 @@ export function buildScoreComparison(entries: ScoreEntry[], weights: ScoreWeight
   const acwr = computeAcwr(training, today, 1);
   const oldFatigue = { ratio: acwr.ratio, zone: acwr.zone };
   const fatigue = computeFatigue(daily, today);
-  if (acc.size === 0) return { weights, weeks: [], share: { old: empty, next: empty }, runWalk: [], fatigue, oldFatigue, unscored: [] };
+  if (byWeek.size === 0) return { weights, weeks: [], share: { old: empty, next: empty }, runWalk: [], fatigue, oldFatigue, unscored: [] };
   const allDays = new Map(computeFatigue(daily, today, Infinity).series.map((p) => [p.date, p.index]));
   const todayKey = dayIndexToKey(todayIdx);
 
-  const stepsId = entries.find((e) => e.exercise.name === STEPS_NAME)?.exerciseId;
-  const steps = stepsId ? weeklyDailySteps(entries, stepsId) : new Map<number, number>();
-
-  const keys = Array.from(acc.keys());
+  const keys = Array.from(byWeek.keys());
   const weeks: ComparisonWeek[] = [];
   // 中間完全沒記錄的週也要列出來，跟現行排名的總週數一致
   for (let k = Math.min(...keys); k <= Math.max(...keys); k += 7) {
-    const a = acc.get(k);
-    const dailySteps = steps.get(k) ?? null;
-    const otherSteps = dailySteps === null ? null : Math.max(0, dailySteps - ((a?.km ?? 0) * SCORE_RULES.stepsPerKm) / 7);
-    const old = a?.old ?? empty;
+    const m = measureEntries(byWeek.get(k) ?? []);
     weeks.push({
       weekStart: dayIndexToKey(k),
       current: k === thisWeek,
-      sets: a?.sets ?? 0,
-      cardioMinutes: a?.minutes ?? 0,
-      cardioCredit: a?.credit ?? 0,
-      runKm: a?.km ?? 0,
-      dailySteps,
-      otherSteps,
-      estimated: a?.estimated ?? false,
+      sets: m.sets,
+      cardioMinutes: m.minutes,
+      cardioCredit: m.credit,
+      runKm: m.km,
+      dailySteps: m.dailySteps,
+      otherSteps: m.otherSteps,
+      estimated: m.estimated,
       fatigue: allDays.get(k === thisWeek ? todayKey : dayIndexToKey(k + 6)) ?? null,
-      old: sumParts({
-        strength: (old.strength * weights.strength) / 100,
-        cardio: (old.cardio * weights.cardio) / 100,
-        activity: (old.activity * weights.activity) / 100,
-      }),
-      next: newScore(a?.sets ?? 0, a?.credit ?? 0, otherSteps, weights),
+      old: oldScore(m.old, weights),
+      next: scoreMeasured(m, weights, "new"),
       oldRank: 0,
       nextRank: 0,
     });

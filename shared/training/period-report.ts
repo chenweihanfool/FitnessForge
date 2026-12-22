@@ -218,7 +218,7 @@ export function buildPeriodReport(input: WeeklyReportInput & { type: PeriodType;
   const now = input.now ?? new Date();
   const todayIdx = taipeiDayIndex(now);
   const currentWeekIdx = weekIndexOf(todayIdx);
-  const base: WeeklyReportInput = { entries: input.entries, exercises: input.exercises, weights: input.weights, now };
+  const base: WeeklyReportInput = { entries: input.entries, exercises: input.exercises, weights: input.weights, formula: input.formula, now };
 
   // 預設：最近一個「已結束」的期間（最後一週週日早於今天）
   let p = input.key ? parsePeriodKey(type, input.key) : null;
