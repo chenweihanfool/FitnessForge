@@ -25,6 +25,7 @@ import { displayLabel } from "@shared/labels";
 import { accumulateMuscleTotals, computeMuscleCompositeScore, computeBalanceScore, computeCoverageScore, applyActivityBonusPoints } from "@shared/muscleGroupStats";
 import { computeMilestones } from "@shared/training/milestones";
 import { buildMuscleHistory, type MuscleHistory } from "@shared/training/muscle-history";
+import { buildScoreComparison, type ScoreComparison } from "@shared/training/week-score";
 import { evaluateRollingStepsBonus, evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "@shared/training/steps-bonus";
 import { taipeiDayIndex } from "@shared/training/time";
 import { buildWeeklyReport, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
@@ -203,6 +204,7 @@ export interface IStorage {
   // 步數活動量加成（動態門檻，依近 12 週日均步數）；weekly=true 為本週，rolling 版本週沒資料時退用上週
   getStepsBonus(): Promise<StepsBonusDetail>;
   getMuscleHistory(): Promise<MuscleHistory>;
+  getScoreComparison(): Promise<ScoreComparison>;
   getCareerOverview(): Promise<{
     weeks: Array<{
       weekStart: string;
@@ -1734,6 +1736,16 @@ export class DbStorage implements IStorage {
       },
       type,
       key,
+    });
+  }
+
+  /** 5.0 新公式與現行公式的逐週比較；只讀不寫，不影響任何既有分數 */
+  async getScoreComparison() {
+    const [entries, settings] = await Promise.all([this.getWorkoutEntries(), this.getAllUserSettings()]);
+    return buildScoreComparison(entries, {
+      strength: parseFloat(settings['strengthWeight'] ?? '50'),
+      cardio: parseFloat(settings['cardioWeight'] ?? '30'),
+      activity: parseFloat(settings['activityWeight'] ?? '20'),
     });
   }
 

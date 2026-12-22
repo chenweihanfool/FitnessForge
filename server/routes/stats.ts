@@ -199,6 +199,16 @@ export function registerStatsRoutes(app: Express) {
     }
   });
 
+  // 5.0 新公式試算：跟現行每週總分、名次、疲勞判定並列（不套用）
+  app.get("/api/stats/score-comparison", async (_req, res) => {
+    try {
+      res.json(await storage.getScoreComparison());
+    } catch (error) {
+      console.error("產生新舊公式比較失敗:", error);
+      res.status(500).json({ error: "產生新舊公式比較失敗" });
+    }
+  });
+
   // 肌群歷史（每週達成率、進步判定、區間比較、連續達標）
   app.get("/api/stats/muscle-history", async (_req, res) => {
     try {
