@@ -13,6 +13,7 @@ const MIN_SETS = 4;
 const USUAL_SETS = 9;
 const MIN_CARDIO = 18;
 const MAX_CARDIO = 45;
+const USUAL_CARDIO = 30;
 
 export interface Choice {
   id: string;
@@ -128,6 +129,8 @@ export function buildRoutes(input: {
       n++;
       r = next;
     }
+    // 練到上限也追不上前一名，就只排平常的量
+    if (r.total <= goal && r.minutes > USUAL_CARDIO) r = make(Math.max(lo, Math.floor(USUAL_CARDIO / (run + walk))));
     routes.push(r);
   }
 
