@@ -92,7 +92,7 @@ function Active({ session }: { session: WorkoutSession }) {
   const resting = between || item.guided.phase === "rest";
 
   return (
-    <div className={`f-full ${resting ? "flip" : ""}`} role="dialog" aria-modal="true" aria-label="整場跟練" data-testid="workout-overlay">
+    <div className={`f-full ${resting ? "flip" : ""}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label="整場跟練" data-testid="workout-overlay">
       {resting && <RestFill />}
       <div className="f-top">
         <button type="button" className="txt" onClick={() => setAskExit(true)} data-testid="workout-exit">離開</button>
@@ -360,7 +360,7 @@ function Summary({ session }: { session: WorkoutSession }) {
   }, []);
 
   return (
-    <div className="f-full" role="dialog" aria-modal="true" aria-label="訓練完成" data-testid="workout-summary">
+    <div className="f-full" tabIndex={-1} role="dialog" aria-modal="true" aria-label="訓練完成" data-testid="workout-summary">
       <div className="f-top">
         <span data-testid="workout-totals">{result.exercises} 個動作，{result.sets} 組，{result.minutes} 分鐘</span>
         <span data-testid="workout-save-status">{saving ? "存檔中" : queued ? "先存在這台裝置" : "已存檔"}</span>

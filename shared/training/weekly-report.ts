@@ -255,7 +255,8 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   };
 
   const careerAvgTotal = avg(allWeeks.map((w) => scoreOf(w).total));
-  const rank = [...allWeeks].sort((a, b) => scoreOf(b).total - scoreOf(a).total).indexOf(week) + 1;
+  // 同分並列，跟首頁一致
+  const rank = allWeeks.includes(week) ? 1 + allWeeks.filter((w) => scoreOf(w).total > score.total).length : 0;
 
   // ── 肌群 ────────────────────────────────────────────────────────────────
   const totalsByWeek = new Map<number, ReturnType<typeof accumulateMuscleTotals>>();

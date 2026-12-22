@@ -129,7 +129,7 @@
 .f-lead, .f-title, .f-full h1, .f-full p, .f-ov span { text-wrap: balance; }
 
 .f-app :focus-visible, .f-full :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.f-app .f-field:focus-visible { outline: 0; }
+.f-app .f-field:focus-visible, .f-full:focus-visible { outline: 0; }
 
 @media (min-width: 900px) {
   .f-nav { inset: 0 auto 0 0; width: 104px; height: auto; padding: 20px 0; border: 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: stretch; gap: 4px; }

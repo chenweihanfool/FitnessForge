@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { FATIGUE_RULES } from "@shared/training/fatigue";
 import { RUN_WALK_LEVELS, startingLevel } from "@shared/training/run-walk";
-import { dayIndexToKey, keyToDayIndex } from "@shared/training/time";
+import { dayIndexToDate, dayIndexToKey, keyToDayIndex } from "@shared/training/time";
 import type { PlanItem, TodayPlan } from "@shared/training/today-plan";
 import type { WeekBoard } from "@shared/training/week-board";
 import { DayEntriesDialog } from "@/components/dashboard/day-entries-dialog";
@@ -221,7 +221,7 @@ function Week({ board, plan, exercises }: { board: WeekBoard; plan: TodayPlan; e
                 type="button"
                 className={i === dow ? "today" : ""}
                 disabled={i > dow}
-                onClick={() => setDay({ date: `${key}T04:00:00.000Z`, name: `週${WEEKDAYS[i]}` })}
+                onClick={() => setDay({ date: dayIndexToDate(todayIdx - dow + i).toISOString(), name: `週${WEEKDAYS[i]}` })}
                 aria-label={`週${WEEKDAYS[i]}${did ? `，${setsText(d.sets)} 組，有氧 ${Math.round(d.credit)} 分` : i > dow ? "，還沒到" : "，沒有運動"}`}
                 data-testid={`week-day-${i}`}
               >

@@ -60,9 +60,10 @@ function getIntensityLabel(factor: number): string {
 
 /** 單筆訓練量怎麼算（shared/baseline.ts） */
 function volumeRule(e: Exercise): string {
-  if (e.category === '力量') return `單筆訓練量 = ${e.weightFactor} × 次數 × 組數 × ${e.movementCoefficient ?? 1} ÷ 10`;
+  if (e.category === '力量') return `單筆訓練量 = ${e.weightFactor} × ${/秒/.test(e.unit) ? "秒數" : "次數"} × 組數 × ${e.movementCoefficient ?? 1} ÷ 10`;
   if (e.category === '有氧') {
     const level = `${e.intensityFactor ?? 1}（${getIntensityLabel(e.intensityFactor ?? 1)}）`;
+    if (e.name === '開合跳') return `單筆訓練量 = 次數 × 組數 × 2 × ${level} ÷ 10 × 8.8`;
     return RUN_EXERCISES.includes(e.name) ? `單筆訓練量 =（分鐘 + 公里 × 10）× ${level} × 7.3` : `單筆訓練量 = 分鐘 × 組數 × ${level} × 8.8`;
   }
   if (e.category === '活动量') return '步數記一週的總和，分數看每天平均';
@@ -371,7 +372,7 @@ export default function Exercises() {
                           </SelectContent>
                         </Select>
                         <FormDescription>
-                          只影響單筆訓練量；每週分數看的是分鐘數
+                          影響單筆訓練量；跑步、開合跳以外的有氧，每週分數的分鐘數也會乘上這個強度
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -770,7 +771,7 @@ export default function Exercises() {
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        只影響單筆訓練量；每週分數看的是分鐘數
+                        影響單筆訓練量；跑步、開合跳以外的有氧，每週分數的分鐘數也會乘上這個強度
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

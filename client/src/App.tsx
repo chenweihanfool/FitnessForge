@@ -12,7 +12,7 @@ import { NoteDialog } from "@/components/v5/note-dialog";
 import { RunWalkOverlay } from "@/components/v5/run-walk";
 import { useRunWalk } from "@/lib/run-walk-store";
 import { useWorkout } from "@/lib/workout-store";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useAuth, AuthProvider } from "@/hooks/use-auth";
 import WeekPage from "@/pages/week";
 import LogPage from "@/pages/log";
@@ -134,10 +134,25 @@ function Main() {
   const { open: runOpen } = useRunWalk();
   useZoneAndDay();
   useShortcuts(triggerNote);
+  const full = workoutOpen || runOpen;
+  const page = useRef<HTMLDivElement>(null);
+  // 全螢幕開著時，後面的頁面不能被 Tab 到；焦點移進去，空白鍵才會作用在主要按鈕
+  useEffect(() => {
+    if (!full) return;
+    const back = document.activeElement as HTMLElement | null;
+    page.current?.setAttribute("inert", "");
+    document.querySelector<HTMLElement>(".f-full")?.focus({ preventScroll: true });
+    return () => {
+      page.current?.removeAttribute("inert");
+      if (back?.isConnected) back.focus({ preventScroll: true });
+    };
+  }, [full]);
   return (
     <div className="f-app">
-      <Router />
-      <PlaceNav onNote={triggerNote} />
+      <div ref={page} className="contents">
+        <Router />
+        <PlaceNav onNote={triggerNote} />
+      </div>
       <div className="fixed right-3 top-[calc(8px+env(safe-area-inset-top,0px))] z-40"><OfflineSyncBadge /></div>
       {!workoutOpen && !runOpen && <RestTimerFloating />}
       <WorkoutOverlay />

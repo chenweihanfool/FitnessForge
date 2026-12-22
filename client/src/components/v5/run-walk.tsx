@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Volume2, VolumeX } from "lucide-react";
 import { displayLabel } from "@shared/labels";
 import {
@@ -113,7 +114,7 @@ function Running({ run }: { run: RunWalkState }) {
   const perRound = run.segments.some((s) => !s.run) ? 2 : 1;
 
   return (
-    <div className={`f-full ${seg.run ? "flip" : ""}`} role="dialog" aria-modal="true" aria-label="跑走教練" data-testid="run-overlay">
+    <div className={`f-full ${seg.run ? "flip" : ""}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label="跑走教練" data-testid="run-overlay">
       <div className="f-fill" style={{ transform: `scaleY(${pos.left / seg.seconds})` }} />
       <div className="f-top">
         <button type="button" className="txt" onClick={() => setAsk(true)} data-testid="run-exit">離開</button>
@@ -224,7 +225,7 @@ function SaveRun({ run }: { run: RunWalkState }) {
     const v = frozen.current;
     const [a, b] = RUN_WALK_LEVELS[progress!.level];
     return (
-      <div className="f-full" role="dialog" aria-modal="true" aria-label="跑走完成" data-testid="run-finish">
+      <div className="f-full" tabIndex={-1} role="dialog" aria-modal="true" aria-label="跑走完成" data-testid="run-finish">
         <div className="f-top"><span>完成</span><span>{saved === "saved" ? "已存檔" : "先存在這台裝置，連線後自動同步"}</span></div>
         <div className="flex-1">
           {v && (
@@ -240,7 +241,7 @@ function SaveRun({ run }: { run: RunWalkState }) {
   }
 
   return (
-    <div className="f-full" role="dialog" aria-modal="true" aria-label="儲存跑走" data-testid="run-save">
+    <div className="f-full" tabIndex={-1} role="dialog" aria-modal="true" aria-label="儲存跑走" data-testid="run-save">
       <div className="f-top">
         <span>{pos.finished ? "跑完了" : "跑到這裡"}</span>
         <button type="button" className="txt" onClick={() => (discard ? setRunWalk(null) : setDiscard(true))} data-testid="run-discard">{discard ? "確定丟掉這次" : "不要存"}</button>
@@ -267,15 +268,16 @@ function SaveRun({ run }: { run: RunWalkState }) {
 
 /** 散步：手機會自己算步數，這裡只告訴你走多少 */
 export function WalkScreen({ steps, known, onClose }: { steps: number; known: boolean; onClose: () => void }) {
-  return (
-    <div className="f-full" role="dialog" aria-modal="true" aria-label="散步" data-testid="walk-screen">
+  return createPortal(
+    <div className="f-full" onKeyDown={(e) => e.key === "Escape" && onClose()} tabIndex={-1} role="dialog" aria-modal="true" aria-label="散步" data-testid="walk-screen">
       <div className="f-top"><span>散步</span><button type="button" className="txt" onClick={onClose}>關閉</button></div>
       <div className="f-mid">
         <div className="f-num text-[112px]">{int(steps)}</div>
         <h1>步，慢慢走就好</h1>
         <p className="f-narrow">手機放口袋就會算步數，不用開著 APP。步數同步進來後，{known ? "名次會自己更新" : "這週才會開始算活動量"}，也不會增加疲勞。</p>
       </div>
-      <button type="button" className="f-go" onClick={onClose} data-main>知道了</button>
-    </div>
+      <button type="button" className="f-go" onClick={onClose} data-main autoFocus>知道了</button>
+    </div>,
+    document.body,
   );
 }
