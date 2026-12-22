@@ -27,6 +27,7 @@ import ExerciseStatsPage from "@/pages/exercise-stats";
 import Entries from "@/pages/entries";
 import Career from "@/pages/career";
 import WeeklyReportPage from "@/pages/weekly-report";
+import ScoreLabPage from "@/pages/score-lab";
 import PeriodReportPage from "@/pages/period-report";
 import ImportPage from "@/pages/import";
 import ExportPage from "@/pages/export";
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/entries" component={Entries} />
       <Route path="/report/period" component={PeriodReportPage} />
       <Route path="/report" component={WeeklyReportPage} />
+      <Route path="/score-lab" component={ScoreLabPage} />
       <Route path="/career" component={Career} />
       <Route path="/import" component={ImportPage} />
       <Route path="/export" component={ExportPage} />
