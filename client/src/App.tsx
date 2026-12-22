@@ -14,10 +14,13 @@ import { QuickLogDialog } from "@/components/quick-log-dialog";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { OfflineSyncBadge } from "@/components/offline-sync-badge";
 import { RestTimerFloating } from "@/components/training/rest-timer";
+import { WorkoutOverlay } from "@/components/training/workout-overlay";
 import { Plus, Home } from "lucide-react";
+import { useWorkout } from "@/lib/workout-store";
 import { changelog } from "@/data/changelog";
 import { useState } from "react";
 import { useAuth, AuthProvider } from "@/hooks/use-auth";
+import TodayPage from "@/pages/today";
 import Dashboard from "@/pages/dashboard";
 import Exercises from "@/pages/exercises";
 import ExerciseStatsPage from "@/pages/exercise-stats";
@@ -35,7 +38,8 @@ import NotFound from "@/pages/not-found";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
+      <Route path="/" component={TodayPage} />
+      <Route path="/analysis" component={Dashboard} />
       <Route path="/exercises/:id/stats" component={ExerciseStatsPage} />
       <Route path="/exercises" component={Exercises} />
       <Route path="/entries" component={Entries} />
@@ -55,6 +59,7 @@ function AppShell() {
   const [showChangelog, setShowChangelog] = useState(false);
   const [showQuickLog, setShowQuickLog] = useState(false);
   const [, setLocation] = useLocation();
+  const { open: workoutOpen } = useWorkout();
   const latestVersion = changelog[0]?.version ?? "";
   const { user, isLoggedIn, isWhitelisted, isAdmin, isLoading } = useAuth();
 
@@ -84,7 +89,7 @@ function AppShell() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex h-14 items-center justify-between gap-4 border-b bg-secondary px-4 lg:px-6 shrink-0">
+          <header className="flex h-14 items-center justify-between gap-4 border-b bg-background px-4 lg:px-6 shrink-0">
             <div className="flex items-center gap-2">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <Button size="icon" variant="ghost" data-testid="button-home" asChild>
@@ -123,7 +128,8 @@ function AppShell() {
         </div>
       </div>
 
-      <RestTimerFloating />
+      {!workoutOpen && <RestTimerFloating />}
+      <WorkoutOverlay />
 
       <VersionHistoryDialog entries={changelog} open={showChangelog} onOpenChange={setShowChangelog} />
 

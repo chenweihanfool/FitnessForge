@@ -3,6 +3,7 @@ import type { AcwrResult } from "@shared/training/acwr";
 import type { ExerciseStats } from "@shared/training/exercise-stats";
 import type { ExerciseDetail } from "@shared/training/exercise-detail";
 import type { RecoveryOverview } from "@shared/training/recovery";
+import type { TodayPlan } from "@shared/training/today-plan";
 
 export type TrainingOverview = { acwr: AcwrResult; recovery: RecoveryOverview };
 
@@ -12,6 +13,11 @@ export function useTrainingOverview(options?: { enabled?: boolean }) {
     queryKey: ["/api/training/overview"],
     enabled: options?.enabled ?? true,
   });
+}
+
+// 首頁的今日建議與所有可選動作的菜單
+export function useTodayPlan() {
+  return useQuery<TodayPlan>({ queryKey: ["/api/training/today"] });
 }
 
 // 單項運動的上次記錄、歷史紀錄與趨勢；用於新增記錄時預填與顯示歷史軌跡。

@@ -59,8 +59,7 @@ export type SubmitOutcome = { status: "saved" } | { status: "queued" };
  * 新增記錄：先產生 id 再送。送不出去（沒網路）就改存離線佇列，回傳 queued；
  * 伺服器有回應但拒收（4xx/5xx）就照常丟錯，讓表單顯示錯誤、使用者修正。
  */
-export async function submitEntry(payload: InsertWorkoutEntry, label: string): Promise<SubmitOutcome> {
-  const id = newEntryId();
+export async function submitEntry(payload: InsertWorkoutEntry, label: string, id = newEntryId()): Promise<SubmitOutcome> {
   const queueIt = () => {
     enqueue(localStorage, { id, payload, label });
     notify();
@@ -83,6 +82,20 @@ export async function submitEntry(payload: InsertWorkoutEntry, label: string): P
     throw new Error(`${res.status}: ${text}`);
   }
   return { status: "saved" };
+}
+
+/**
+ * 整場跟練用：不管什麼錯誤都不能讓做完的組消失。被拒收或登入過期時也先存進佇列
+ * （之後重送仍被拒會標成失敗，留在頁首清單讓使用者決定）。
+ */
+export async function submitEntryKeep(payload: InsertWorkoutEntry, label: string, id: string): Promise<SubmitOutcome> {
+  try {
+    return await submitEntry(payload, label, id);
+  } catch {
+    enqueue(localStorage, { id, payload, label });
+    notify();
+    return { status: "queued" };
+  }
 }
 
 /** 立刻嘗試同步；同時間只跑一個（同分頁用旗標，跨分頁用 Web Locks） */
