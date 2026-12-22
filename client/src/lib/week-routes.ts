@@ -138,6 +138,7 @@ export function buildRoutes(input: {
   const known = board.currentEntries.some((e) => e.exercise.name === STEPS_EXERCISE);
   let steps = 2000;
   while (known && steps < 6000 && thisWeekTotal(board, { steps }) <= goal) steps += 500;
+  if (known && thisWeekTotal(board, { steps }) <= goal) steps = 3000; // 走再多也追不上就給平常的量
   routes.push({ kind: "walk", steps, known, ...base([], known ? steps : 0) });
 
   return { total, rank, past, target, routes: routes.sort((a, b) => Number(a.heavy) - Number(b.heavy)) };
