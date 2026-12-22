@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import "./v5.css";
 import { BASE_PATH } from "@/lib/basePath";
 
 // Root-relative fetch("/api/...") calls throughout the app need BASE_PATH

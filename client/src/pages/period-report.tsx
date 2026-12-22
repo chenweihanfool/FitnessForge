@@ -37,7 +37,7 @@ function Tile({ label, value, unit, foot, testId }: { label: string; value: stri
     <Card data-testid={testId}>
       <CardContent className="p-4">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold tabular-nums">
+        <p className="mt-1 text-2xl font-black tabular-nums">
           {value}
           {unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>}
         </p>
@@ -131,9 +131,6 @@ export default function PeriodReportPage() {
   const header = (r?: PeriodReport) => (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary">
-          <CalendarRange className="h-6 w-6 text-primary-foreground" />
-        </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight" data-testid="period-title">{r?.label ?? "月／季回顧"}</h1>

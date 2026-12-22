@@ -156,11 +156,41 @@ function addSteps(e: WorkoutEntryWithExercise, steps: number): WorkoutEntryWithE
 export const pastWeeks = (board: WeekBoard): BoardWeek[] => board.weeks.filter((w) => !w.current).sort((a, b) => b.total - a.total);
 export const rankAmong = (total: number, past: BoardWeek[]): number => 1 + past.filter((w) => w.total > total).length;
 
+/** 當天中午（台北），避免裝置時區把日期推到隔天 */
+const noon = (board: WeekBoard) => new Date(keyToDayIndex(board.today) * 86_400_000 + 4 * 3_600_000);
+
 /** 今天再加這些負荷之後的疲勞 */
 export function fatigueWith(board: WeekBoard, entries: WorkoutEntryWithExercise[]): FatigueResult {
   const loads = new Map(board.loads);
   const saved = new Set(board.currentEntries.map((e) => e.id));
   dailyLoads(entries.filter((e) => !saved.has(e.id))).forEach((load, day) => loads.set(day, (loads.get(day) ?? 0) + load));
-  // 用當天中午，避免裝置時區把日期推到隔天
-  return computeFatigue(loads, new Date(keyToDayIndex(board.today) * 86_400_000 + 4 * 3_600_000));
+  return computeFatigue(loads, noon(board));
+}
+
+/** 扣掉這幾筆已存的記錄之後的疲勞（完成畫面顯示「開始前」） */
+export function fatigueWithout(board: WeekBoard, entries: WorkoutEntryWithExercise[]): FatigueResult {
+  const loads = new Map(board.loads);
+  dailyLoads(entries).forEach((load, day) => loads.set(day, Math.max(0, (loads.get(day) ?? 0) - load)));
+  return computeFatigue(loads, noon(board));
+}
+
+/** 把還沒寫進伺服器的記錄（離線佇列、記一筆的預覽）併進來，名次與疲勞一起重算 */
+export function withDrafts(board: WeekBoard, drafts: WorkoutEntryWithExercise[]): WeekBoard {
+  const saved = new Set(board.currentEntries.map((e) => e.id));
+  const monday = keyToDayIndex(board.weeks[board.weeks.length - 1].weekStart);
+  const fresh = drafts.filter((e) => !saved.has(e.id) && taipeiDayIndex(e.date) >= monday && taipeiDayIndex(e.date) <= monday + 6);
+  if (!fresh.length) return board;
+  const currentEntries = [...board.currentEntries, ...fresh];
+  const last = buildWeekBoard(currentEntries, board.weights, board.formula, noon(board)).weeks.slice(-1)[0];
+  const fatigue = fatigueWith(board, fresh);
+  const weeks = [...board.weeks.slice(0, -1), { ...last, fatigue: fatigue.index }];
+  const loads = new Map(board.loads);
+  dailyLoads(fresh).forEach((load, day) => loads.set(day, (loads.get(day) ?? 0) + load));
+  return {
+    ...board,
+    currentEntries,
+    loads: Array.from(loads),
+    fatigue,
+    weeks: weeks.map((w) => ({ ...w, rank: 1 + weeks.filter((o) => o.total > w.total).length })),
+  };
 }

@@ -368,12 +368,9 @@ export default function WeeklyReportPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-4 xl:space-y-5" data-testid="page-report">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary">
-            <FileText className="h-6 w-6 text-primary-foreground" />
-          </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">週報告</h1>
+              <h1 className="text-2xl font-black tracking-tight">週報告</h1>
               {report.isCurrentWeek && <Badge variant="secondary">進行中，第 {report.daysElapsed} 天</Badge>}
               <Link href="/report/period" className="text-sm text-muted-foreground hover:text-foreground" data-testid="link-period-report">月／季回顧 →</Link>
             </div>
@@ -425,7 +422,7 @@ export default function WeeklyReportPage() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-5 xl:gap-5">
-            <Panel title="每日訓練量" sub="力量與有氧的基準值；步數是週資料，不分到各天。滑過長條看當天做了什麼。" className="xl:col-span-3" testId="panel-daily">
+            <Panel title="每日訓練量" sub="力量與有氧的訓練量；步數是週資料，不分到各天。滑過長條看當天做了什麼。" className="xl:col-span-3" testId="panel-daily">
               <DailyChart days={report.days} />
               <div className="grid grid-cols-3 gap-3 border-t pt-3">
                 {scoreRows(report.score, report.avgPrev4).map((row) => (
@@ -499,12 +496,12 @@ export default function WeeklyReportPage() {
                 </ul>
               )}
             </Panel>
-            <Panel title="主要動作" sub="依基準值排序；不含步數。" testId="panel-exercises">
+            <Panel title="主要動作" sub="依訓練量排序；不含步數。" testId="panel-exercises">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm tabular-nums">
                   <thead>
                     <tr className="border-b text-xs text-muted-foreground">
-                      {["動作", "基準值", "占比", "訓練日", "比前 4 週"].map((h, i) => (
+                      {["動作", "訓練量", "占比", "訓練日", "比前 4 週"].map((h, i) => (
                         <th key={h} className={`whitespace-nowrap px-2 py-2 font-medium ${i === 0 ? "text-left" : "text-right"}`}>{h}</th>
                       ))}
                     </tr>

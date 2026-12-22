@@ -316,7 +316,7 @@ export default function ExerciseStatsPage() {
         </Button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-bold tracking-tight">{name}</h1>
+            <h1 className="truncate text-2xl font-black tracking-tight">{name}</h1>
             {category && <Badge variant="outline">{category}</Badge>}
             <Badge variant="secondary">單位：{unit}</Badge>
           </div>

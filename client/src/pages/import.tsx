@@ -79,8 +79,8 @@ export default function ImportPage() {
   return (
     <div className="space-y-6" data-testid="page-import">
       <div>
-        <h1 className="text-3xl font-bold">資料匯入</h1>
-        <p className="text-muted-foreground mt-2">從CSV檔案匯入運動資料</p>
+        <h1 className="text-2xl font-black">匯入舊資料</h1>
+        <p className="text-muted-foreground mt-2">從 CSV 檔讀進來</p>
       </div>
 
       <Alert>

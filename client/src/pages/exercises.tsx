@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { MUSCLE_FIELDS } from "@shared/training/recovery";
+import { RUN_EXERCISES } from "@/lib/week-routes";
 import { displayLabel } from "@shared/labels";
 
 const CATEGORIES = ["力量", "有氧", "柔韧性", "核心", "平衡", "活动量", "其他"];
@@ -55,6 +56,17 @@ const INTENSITY_OPTIONS = [
 function getIntensityLabel(factor: number): string {
   const option = INTENSITY_OPTIONS.find(o => o.value === factor);
   return option ? option.label : `${factor}`;
+}
+
+/** 單筆訓練量怎麼算（shared/baseline.ts） */
+function volumeRule(e: Exercise): string {
+  if (e.category === '力量') return `單筆訓練量 = ${e.weightFactor} × 次數 × 組數 × ${e.movementCoefficient ?? 1} ÷ 10`;
+  if (e.category === '有氧') {
+    const level = `${e.intensityFactor ?? 1}（${getIntensityLabel(e.intensityFactor ?? 1)}）`;
+    return RUN_EXERCISES.includes(e.name) ? `單筆訓練量 =（分鐘 + 公里 × 10）× ${level} × 7.3` : `單筆訓練量 = 分鐘 × 組數 × ${level} × 8.8`;
+  }
+  if (e.category === '活动量') return '步數記一週的總和，分數看每天平均';
+  return `單筆訓練量 = 數值 × ${e.weightFactor}`;
 }
 
 export default function Exercises() {
@@ -216,8 +228,8 @@ export default function Exercises() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">運動管理</h1>
-            <p className="text-muted-foreground mt-2">管理您的運動類型和轉換係數</p>
+            <h1 className="text-2xl font-black">動作清單</h1>
+            <p className="text-muted-foreground mt-2">新增、修改動作，或調整強度與練到的肌群</p>
           </div>
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
@@ -359,7 +371,7 @@ export default function Exercises() {
                           </SelectContent>
                         </Select>
                         <FormDescription>
-                          有氧評分 = 分鐘 x 組數 x 強度係數
+                          只影響單筆訓練量；每週分數看的是分鐘數
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -496,7 +508,7 @@ export default function Exercises() {
       <IntensityOverview exercises={exercises} />
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 min-[900px]:grid-cols-1 lg:grid-cols-2 min-[1500px]:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <Card key={i}>
               <CardHeader>
@@ -509,7 +521,7 @@ export default function Exercises() {
           ))}
         </div>
       ) : filteredExercises.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 min-[900px]:grid-cols-1 lg:grid-cols-2 min-[1500px]:grid-cols-3">
           {filteredExercises.map((exercise) => (
             <Card key={exercise.id} data-testid={`card-exercise-${exercise.id}`}>
               <CardHeader>
@@ -612,14 +624,7 @@ export default function Exercises() {
                     );
                   })()}
                   <p className="text-xs text-muted-foreground mt-2">
-                    {exercise.category === '力量' 
-                      ? `評分 = ${exercise.weightFactor} x 次數 x 組數 x ${exercise.movementCoefficient ?? 1} / 10`
-                      : exercise.category === '有氧'
-                      ? `評分 = 分鐘 x 組數 x ${exercise.intensityFactor ?? 1} (${getIntensityLabel(exercise.intensityFactor ?? 1)})`
-                      : exercise.category === '活动量'
-                      ? `評分 = ln(1+步數/1000) x 5`
-                      : `評分 = 資料 x ${exercise.weightFactor}`
-                    }
+                    {volumeRule(exercise)}
                   </p>
                 </div>
               </CardContent>
@@ -765,7 +770,7 @@ export default function Exercises() {
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        有氧評分 = 分鐘 x 組數 x 強度係數
+                        只影響單筆訓練量；每週分數看的是分鐘數
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

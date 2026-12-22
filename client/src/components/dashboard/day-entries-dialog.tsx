@@ -61,7 +61,7 @@ export function DayEntriesDialog({ date, dayName, onClose }: { date: string | nu
                       )}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      基準值: {entry.baselineValue.toFixed(1)}
+                      訓練量 {entry.baselineValue.toFixed(1)}
                     </span>
                   </div>
                 </div>
@@ -71,7 +71,7 @@ export function DayEntriesDialog({ date, dayName, onClose }: { date: string | nu
                 {dayEntriesData.dailyStepsBaseline > 0 && (
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">每週平均步數(分配)</span>
-                    <span className="font-medium">{dayEntriesData.dailyStepsBaseline.toFixed(1)} 基準值</span>
+                    <span className="font-medium">{dayEntriesData.dailyStepsBaseline.toFixed(1)}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center">
@@ -79,7 +79,7 @@ export function DayEntriesDialog({ date, dayName, onClose }: { date: string | nu
                   <span className="font-bold">
                     {(dayEntriesData.totalBaselineValue - 
                       (dayEntriesData.entries.find(e => e.exerciseName === '每周平均步数')?.baselineValue || 0) + 
-                      dayEntriesData.dailyStepsBaseline).toFixed(1)} 基準值
+                      dayEntriesData.dailyStepsBaseline).toFixed(1)}
                   </span>
                 </div>
               </div>
@@ -89,11 +89,11 @@ export function DayEntriesDialog({ date, dayName, onClose }: { date: string | nu
               <div className="pt-3 border-t space-y-2">
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground">每週平均步數(分配)</span>
-                  <span className="font-medium">{dayEntriesData.dailyStepsBaseline.toFixed(1)} 基準值</span>
+                  <span className="font-medium">{dayEntriesData.dailyStepsBaseline.toFixed(1)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">當日總計</span>
-                  <span className="font-bold">{dayEntriesData.dailyStepsBaseline.toFixed(1)} 基準值</span>
+                  <span className="font-bold">{dayEntriesData.dailyStepsBaseline.toFixed(1)}</span>
                 </div>
               </div>
             </div>

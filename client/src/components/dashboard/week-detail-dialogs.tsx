@@ -15,7 +15,7 @@ interface WeekDetailDialogsProps {
   onShowRecordsChange: (open: boolean) => void;
 }
 
-// 「本週基準值計算詳情」與「本週運動記錄細節」兩個對話方塊。
+// 「這週的分數怎麼來」與「本週運動記錄細節」兩個對話方塊。
 export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChange, onShowRecordsChange }: WeekDetailDialogsProps) {
   const [, setLocation] = useLocation();
   const { data: rankingData } = useQuery<RankingData>({ queryKey: ["/api/stats/ranking"] });
@@ -26,47 +26,35 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
   });
   const { data: categoryBreakdown } = useQuery<CategoryBreakdown[]>({ queryKey: ["/api/stats/category-breakdown"] });
 
+  const isNew = weekDetails?.formula !== "old";
+  // 各項運動的訓練量合計（單筆數字，跟分數是兩回事）
+  const volume = weekDetails?.details.reduce((sum, d) => sum + d.baselineValue, 0) ?? 0;
+
   return (
     <>
       <Dialog open={showDetails} onOpenChange={onShowDetailsChange}>
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>本週基準值計算詳情</DialogTitle>
+            <DialogTitle>這週的分數怎麼來</DialogTitle>
             <DialogDescription>
-              加權總分 = 力量 x {weekDetails?.strengthWeight ?? 50}% + 有氧 x {weekDetails?.cardioWeight ?? 30}% + 活動量 x {weekDetails?.activityWeight ?? 20}%
+              {isNew ? "三類各自達標就拿滿配分，超過還會加，但越加越少" : `加權總分 = 力量 × ${weekDetails?.strengthWeight ?? 50}% + 有氧 × ${weekDetails?.cardioWeight ?? 30}% + 活動量 × ${weekDetails?.activityWeight ?? 20}%`}
             </DialogDescription>
           </DialogHeader>
 
           {weekDetails ? (
             <div className="space-y-4">
               <div className="rounded-lg bg-muted p-4 space-y-3">
-                <div>
-                  <h3 className="font-semibold mb-2">加權計算公式</h3>
-                  <p className="text-sm text-muted-foreground">
-                    力量基準值合計 = {weekDetails.strengthValue.toFixed(1)}
+                {([["重訓", weekDetails.strengthValue, weekDetails.strengthWeight], ["有氧", weekDetails.cardioValue, weekDetails.cardioWeight], ["活動量", weekDetails.activityValue, weekDetails.activityWeight]] as const).map(([name, value, weight]) => (
+                  <p key={name} className="flex justify-between text-sm">
+                    <span>{name}</span>
+                    <span className="tabular-nums">{isNew ? `${value.toFixed(1)} 分（達標 ${weight} 分）` : `${value.toFixed(1)} × ${weight}%`}</span>
                   </p>
-                  <p className="text-sm text-muted-foreground">
-                    有氧基準值合計 = {weekDetails.cardioValue.toFixed(1)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    活動量基準值合計 = {weekDetails.activityValue.toFixed(1)}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    加權總分 = {weekDetails.strengthValue.toFixed(1)} x {weekDetails.strengthWeight}% + {weekDetails.cardioValue.toFixed(1)} x {weekDetails.cardioWeight}% + {weekDetails.activityValue.toFixed(1)} x {weekDetails.activityWeight}%
-                  </p>
-                  <p className="text-sm font-semibold mt-1">
-                    = {weekDetails.weightedTotal.toFixed(1)}
-                  </p>
-                </div>
-                <div className="border-t pt-2">
-                  <p className="text-xs text-muted-foreground">
-                    原始基準值總和（未加權）: {weekDetails.totalBaselineValue.toFixed(1)}
-                  </p>
-                </div>
+                ))}
+                <p className="flex justify-between border-t pt-2 font-semibold"><span>這週分數</span><span className="tabular-nums">{weekDetails.weightedTotal.toFixed(1)}</span></p>
               </div>
 
               <div>
-                <h3 className="font-semibold mb-2">詳細計算過程</h3>
+                <h3 className="font-semibold mb-2">各項運動</h3>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -74,7 +62,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                       <TableHead className="text-right">記錄數</TableHead>
                       <TableHead className="text-right">總數值</TableHead>
                       <TableHead className="text-right">係數</TableHead>
-                      <TableHead className="text-right">基準值</TableHead>
+                      <TableHead className="text-right">訓練量</TableHead>
                       <TableHead className="text-right">佔比</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -99,7 +87,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                             {detail.baselineValue.toFixed(1)}
                           </TableCell>
                           <TableCell className="text-right text-sm text-muted-foreground">
-                            {weekDetails.totalBaselineValue > 0 ? ((detail.baselineValue / weekDetails.totalBaselineValue) * 100).toFixed(1) : '0.0'}%
+                            {volume > 0 ? ((detail.baselineValue / volume) * 100).toFixed(1) : '0.0'}%
                           </TableCell>
                         </TableRow>
                       );
@@ -108,7 +96,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                       <TableCell>合計</TableCell>
                       <TableCell className="text-right">{weekDetails.entryCount}</TableCell>
                       <TableCell colSpan={2}></TableCell>
-                      <TableCell className="text-right">{weekDetails.totalBaselineValue.toFixed(1)}</TableCell>
+                      <TableCell className="text-right">{volume.toFixed(1)}</TableCell>
                       <TableCell className="text-right">100%</TableCell>
                     </TableRow>
                   </TableBody>
@@ -153,7 +141,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                       <TableHead>運動項目</TableHead>
                       <TableHead className="text-right">記錄數</TableHead>
                       <TableHead className="text-right">總數值</TableHead>
-                      <TableHead className="text-right">基準值</TableHead>
+                      <TableHead className="text-right">訓練量</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -176,7 +164,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                       <TableCell>合計</TableCell>
                       <TableCell className="text-right">{weekDetails.entryCount}</TableCell>
                       <TableCell></TableCell>
-                      <TableCell className="text-right">{weekDetails.totalBaselineValue.toFixed(1)}</TableCell>
+                      <TableCell className="text-right">{volume.toFixed(1)}</TableCell>
                     </TableRow>
                   </TableBody>
                 </Table>
@@ -207,7 +195,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
                             />
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            基準值: {data.value.toFixed(1)}
+                            {isNew ? "得分" : "訓練量"} {data.value.toFixed(1)}
                           </p>
                         </div>
                       );
@@ -276,7 +264,7 @@ export function WeekDetailDialogs({ showDetails, showRecords, onShowDetailsChang
 
                     return (
                       <>
-                        {renderProgressBar("總基準值", currentTotal, careerAvg, diffPercent)}
+                        {renderProgressBar("總分", currentTotal, careerAvg, diffPercent)}
                         {renderProgressBar("力量", currentStrength, avgStrength, strengthDiff)}
                         {renderProgressBar("有氧", currentCardio, avgCardio, cardioDiff)}
                         {renderProgressBar("活動量", currentActivity, avgActivity, activityDiff)}

@@ -99,13 +99,10 @@ export default function Career() {
   return (
     <div className="space-y-6" data-testid="page-career">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary">
-          <Trophy className="h-6 w-6 text-primary-foreground" />
-        </div>
         <div>
-          <h1 className="text-2xl font-bold">生涯記錄全覽</h1>
+          <h1 className="text-2xl font-black">生涯</h1>
           <p className="text-sm text-muted-foreground">
-            追蹤您的每週表現和成就
+            每週拿到的星星和歷年累計
           </p>
         </div>
       </div>
@@ -209,7 +206,7 @@ export default function Career() {
                           key={entry.year}
                           fill={
                             parseInt(entry.year) === currentYear
-                              ? "hsl(var(--primary))"
+                              ? "hsl(var(--chart-1))"
                               : "hsl(var(--muted-foreground) / 0.5)"
                           }
                         />

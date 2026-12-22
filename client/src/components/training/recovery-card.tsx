@@ -20,7 +20,7 @@ function MuscleRow({ muscle }: { muscle: MuscleStatus }) {
         <span className="text-xs text-muted-foreground">
           {fatigued ? (
             <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
-              <BedDouble className="h-3 w-3" />疲勞偏高（ACWR {muscle.acwr}）建議休息
+              <BedDouble className="h-3 w-3" />這塊最近練得多（{muscle.acwr} 倍），建議休息
             </span>
           ) : muscle.daysSince === null ? (
             "近期沒練過"

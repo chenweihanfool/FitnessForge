@@ -276,6 +276,20 @@ export default function Entries() {
     }
   }, [searchString, exercises, form, setLocation]);
 
+  // 從紀錄頁點「改」、從記一筆點「完整表單」進來
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const editId = params.get('edit');
+    if (params.get('new')) {
+      setIsCreateOpen(true);
+      setLocation('/entries', { replace: true });
+    } else if (editId && entries) {
+      const entry = entries.find((e) => e.id === editId);
+      if (entry) handleEditEntry(entry);
+      setLocation('/entries', { replace: true });
+    }
+  }, [searchString, entries]);
+
   const selectedExerciseId = form.watch("exerciseId");
   
   const { data: weeklyAverageData } = useQuery<{ average: number | null }>({
@@ -490,8 +504,8 @@ export default function Entries() {
     <div className="space-y-6" data-testid="page-entries">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">資料記錄</h1>
-          <p className="text-muted-foreground mt-2">記錄您的運動資料</p>
+          <h1 className="text-2xl font-black">全部記錄</h1>
+          <p className="text-muted-foreground mt-2">逐組、遞增組、備註和過去的日期都在這裡記</p>
         </div>
         {/* 跟練畫面放在對話框外面：DialogContent 有 transform，裡面的 fixed 全螢幕會被困在對話框範圍；
             跟練期間先把對話框收起來（不改 isCreateOpen，表單與逐組狀態都保留），結束後再打開 */}
@@ -545,7 +559,7 @@ export default function Entries() {
           <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>新增運動記錄</DialogTitle>
-              <DialogDescription>記錄您的運動資料和相關資訊</DialogDescription>
+              <DialogDescription>填動作、份量和時間</DialogDescription>
             </DialogHeader>
 
             <Form {...form}>
@@ -864,7 +878,7 @@ export default function Entries() {
                                         換算：{result.avgReps.toFixed(1)}下 × {result.count}組 @ 動作強度 {baseNum} + 平均外加 {result.avgWeight.toFixed(1)} = {(baseNum + result.avgWeight).toFixed(1)}（總訓練量相同）
                                       </p>
                                       <p className="text-foreground font-medium">
-                                        預估基準值: {baseline.toFixed(1)}
+                                        預估訓練量 {baseline.toFixed(1)}
                                       </p>
                                     </>
                                   );
@@ -947,7 +961,7 @@ export default function Entries() {
                                     換算：{result.avgReps.toFixed(1)}下 × {result.count}組 @ 動作強度 {baseNum} + 平均外加 {result.avgWeight.toFixed(1)} = {(baseNum + result.avgWeight).toFixed(1)}（總訓練量相同）
                                   </p>
                                   <p className="text-foreground font-medium">
-                                    預估基準值: {baseline.toFixed(1)}
+                                    預估訓練量 {baseline.toFixed(1)}
                                   </p>
                                 </div>
                               );
@@ -984,11 +998,11 @@ export default function Entries() {
                             {isAverageSteps ? (
                               <>
                                 每週總步數: {(field.value * 7).toFixed(0)} 步 |{" "}
-                                基準值: {calculateBaselineValue(field.value * 7, form.watch("exerciseId"), currentWeightFactor, currentSets).toFixed(2)}
+                                訓練量 {calculateBaselineValue(field.value * 7, form.watch("exerciseId"), currentWeightFactor, currentSets).toFixed(2)}
                               </>
                             ) : (
                               <>
-                                基準值: {calculateBaselineValue(field.value, form.watch("exerciseId"), currentWeightFactor, currentSets).toFixed(2)}
+                                訓練量 {calculateBaselineValue(field.value, form.watch("exerciseId"), currentWeightFactor, currentSets).toFixed(2)}
                               </>
                             )}
                           </FormDescription>
@@ -1147,7 +1161,7 @@ export default function Entries() {
                   <TableHead>資料值</TableHead>
                   <TableHead>組數</TableHead>
                   <TableHead>強度 / 負重</TableHead>
-                  <TableHead>基準值</TableHead>
+                  <TableHead>訓練量</TableHead>
                   <TableHead>日期</TableHead>
                   <TableHead>備註</TableHead>
                   <TableHead className="text-right">操作</TableHead>
@@ -1367,11 +1381,11 @@ export default function Entries() {
                           {isAverageSteps ? (
                             <>
                               每週總步數: {(field.value * 7).toFixed(0)} 步 | 
-                              基準值: {calculateBaselineValue(field.value * 7, editForm.watch("exerciseId"), currentWeightFactor, editForm.watch("sets")).toFixed(2)}
+                              訓練量 {calculateBaselineValue(field.value * 7, editForm.watch("exerciseId"), currentWeightFactor, editForm.watch("sets")).toFixed(2)}
                             </>
                           ) : (
                             <>
-                              基準值: {calculateBaselineValue(field.value, editForm.watch("exerciseId"), currentWeightFactor, editForm.watch("sets")).toFixed(2)}
+                              訓練量 {calculateBaselineValue(field.value, editForm.watch("exerciseId"), currentWeightFactor, editForm.watch("sets")).toFixed(2)}
                             </>
                           )}
                         </FormDescription>

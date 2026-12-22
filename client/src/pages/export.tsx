@@ -87,8 +87,8 @@ export default function ExportPage() {
   return (
     <div className="space-y-6" data-testid="page-export">
       <div>
-        <h1 className="text-3xl font-bold">資料匯出</h1>
-        <p className="text-muted-foreground mt-2">匯出您的運動資料為CSV檔案</p>
+        <h1 className="text-2xl font-black">匯出全部紀錄</h1>
+        <p className="text-muted-foreground mt-2">下載成 CSV 檔，可以當備份</p>
       </div>
 
       <Card>
@@ -154,8 +154,8 @@ export default function ExportPage() {
           <p>1. 點選"匯出CSV"按鈕下載資料檔案</p>
           <p>2. 匯出的檔案包含所有運動記錄和相關資訊</p>
           <p>3. CSV檔案可以在Excel、Google Sheets等軟體中開啟</p>
-          <p>4. 您可以使用此檔案在其他裝置上匯入資料</p>
-          <p>5. 建議定期匯出資料以備份您的健身記錄</p>
+          <p>4. 這個檔案可以在其他裝置匯入</p>
+          <p>5. 建議定期匯出備份</p>
         </CardContent>
       </Card>
     </div>
