@@ -19,7 +19,7 @@ export const MUSCLE_FIELDS = [
 export type MuscleField = (typeof MUSCLE_FIELDS)[number]["field"];
 
 /** 這個動作對某肌群的貢獻 ≥ 此百分比，才算「有練到」該肌群 */
-const PRIMARY_MUSCLE_PCT = 30;
+export const PRIMARY_MUSCLE_PCT = 30;
 /** 超過幾天沒練就標「該練了」 */
 export const MUSCLE_DUE_DAYS = 5;
 /** 項目半年內都沒練視為已停練，不再列入「久未訓練」 */

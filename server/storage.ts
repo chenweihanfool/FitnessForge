@@ -24,12 +24,13 @@ import { calculateBaseline, splitBaselineByCategory } from "@shared/baseline";
 import { displayLabel } from "@shared/labels";
 import { accumulateMuscleTotals, computeMuscleCompositeScore, computeBalanceScore, computeCoverageScore, applyActivityBonusPoints } from "@shared/muscleGroupStats";
 import { computeMilestones } from "@shared/training/milestones";
+import { buildMuscleDays, MUSCLE_DAYS_WINDOW, type MuscleDay } from "@shared/training/muscle-days";
 import { buildMuscleHistory, type MuscleHistory } from "@shared/training/muscle-history";
 import { buildScoreComparison, type ScoreComparison, measureEntries, scoreMeasured, type ScoreFormula, type ScoreWeights } from "@shared/training/week-score";
 import { buildWeekBoard, type WeekBoard } from "@shared/training/week-board";
 import { evaluateRollingStepsBonus, evaluateStepsBonus, toStepsBonusDetail, weeklyDailySteps, type StepsBonusDetail } from "@shared/training/steps-bonus";
 import { dayIndexToDate, keyToDayIndex, taipeiDayIndex } from "@shared/training/time";
-import { buildWeeklyReport, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
+import { buildWeeklyReport, STEPS_EXERCISE_NAME, summarizeWeeklyReport, type WeeklyReport } from "@shared/training/weekly-report";
 import { buildPeriodReport, summarizePeriodReport, type PeriodReport, type PeriodType } from "@shared/training/period-report";
 
 
@@ -320,6 +321,7 @@ export interface IStorage {
     activityBonusPoints: number;
     activityBonusDetail: StepsBonusDetail;
     workoutDays: Array<{ date: string; entries: number; exercises: string[] }>;
+    muscleDays: MuscleDay[];
   }>;
 }
 
@@ -2481,6 +2483,40 @@ export class DbStorage implements IStorage {
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  // 近 60 天每天各部位練了哪些動作，給 Aiportal 入口網算「N 天沒練」。
+  // 下界寬鬆多抓一天，精確的台北日曆日 60 天範圍交由 buildMuscleDays 切。
+  private async getMuscleDays(now: Date): Promise<MuscleDay[]> {
+    const rows = await this.db
+      .select({
+        date: workoutEntries.date,
+        name: exercises.name,
+        unit: exercises.unit,
+        category: exercises.category,
+        source: workoutEntries.source,
+        value: workoutEntries.value,
+        sets: workoutEntries.sets,
+        splitCategory: exercises.splitCategory,
+        splitRatio: exercises.splitRatio,
+        muscleChest: exercises.muscleChest,
+        muscleBack: exercises.muscleBack,
+        muscleLegs: exercises.muscleLegs,
+        muscleShoulders: exercises.muscleShoulders,
+        muscleArms: exercises.muscleArms,
+        muscleCore: exercises.muscleCore,
+        muscleGlutes: exercises.muscleGlutes,
+        muscleFullBody: exercises.muscleFullBody,
+      })
+      .from(workoutEntries)
+      .innerJoin(exercises, eq(workoutEntries.exerciseId, exercises.id))
+      .where(and(
+        gte(workoutEntries.date, new Date(now.getTime() - (MUSCLE_DAYS_WINDOW + 1) * 24 * 60 * 60 * 1000)),
+        eq(workoutEntries.source, 'manual'),
+        ne(exercises.name, STEPS_EXERCISE_NAME),
+      ))
+      .orderBy(workoutEntries.date);
+    return buildMuscleDays(rows, now);
+  }
+
   async getPublicSummary() {
     const now = new Date();
     const weekStart = this.getWeekStart(now);
@@ -2702,6 +2738,7 @@ export class DbStorage implements IStorage {
       activityBonusPoints,
       activityBonusDetail: toStepsBonusDetail(stepsBonus),
       workoutDays: await this.getWorkoutDays(now),
+      muscleDays: await this.getMuscleDays(now),
       // 上一個完整週的週報摘要，給 Aiportal 身體頁
       weeklyReport: summarizeWeeklyReport(await this.getWeeklyReport()),
       // 最近一個已結束的月份／季度回顧摘要
