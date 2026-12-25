@@ -6,6 +6,16 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v5.1",
+    date: "2026-12-26",
+    title: "公開摘要新增近 60 天各部位訓練紀錄",
+    items: [
+      "/api/public/summary 新增 muscleDays 欄位，整理近 60 天每天各部位練過哪些動作，方便入口網計算各部位幾天沒練",
+      "部位判定沿用恢復圖的 30% 門檻，涵蓋有氧與拆分比例達 30% 以上的有氧動作，並排除自動同步與步數紀錄",
+      "既有摘要欄位內容皆維持不變",
+    ],
+  },
+  {
     version: "v5.0",
     date: "2026-12-22",
     title: "整個重做：以「這週」為主角，三種運動可以互相換",
