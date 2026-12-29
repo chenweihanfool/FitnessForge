@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { storage } from "../storage";
 import { summaryKeyGuard } from "../summaryKey";
+import { resolveStepsWeek } from "@shared/training/steps-sync";
 
 export function registerPublicRoutes(app: Express) {
   // ── Steps auto-sync endpoint (no login, protected by secret header) ───────
@@ -9,6 +10,7 @@ export function registerPublicRoutes(app: Express) {
   // actually available so far. Stored as a 'auto' source entry so it only acts as
   // a default — any manual entry for the week always takes precedence (see
   // /api/entries/current-week-steps above).
+  // 選填 weekStart（台北週一 YYYY-MM-DD）：補算剛結束的那一週；省略＝本週。
   app.post("/api/public/steps-auto-sync", async (req, res) => {
     const secret = process.env.STEPS_SYNC_SECRET;
     if (!secret || req.headers["x-steps-sync-secret"] !== secret) {
@@ -21,25 +23,15 @@ export function registerPublicRoutes(app: Express) {
         return res.status(400).json({ error: "dailyAverageSteps 和 daysAvailable 必須是正數" });
       }
 
+      const week = resolveStepsWeek(req.body?.weekStart, new Date());
+      if ("error" in week) return res.status(400).json({ error: week.error });
+      const { start: weekStart, end: weekEnd } = week;
+
       const allExercises = await storage.getExercises();
       const stepsExercise = allExercises.find(e => e.name === "每周平均步数");
       if (!stepsExercise) {
         return res.status(404).json({ error: "找不到「每週平均步數」運動類型，請先在運動管理建立" });
       }
-
-      const TAIPEI_OFFSET = 8 * 60 * 60 * 1000;
-      const now = new Date();
-      const taipeiDate = new Date(now.getTime() + TAIPEI_OFFSET);
-      const taipeiDay = taipeiDate.getUTCDay();
-      const diffToMonday = taipeiDay === 0 ? 6 : taipeiDay - 1;
-      const mondayTaipei = new Date(Date.UTC(
-        taipeiDate.getUTCFullYear(), taipeiDate.getUTCMonth(), taipeiDate.getUTCDate() - diffToMonday, 0, 0, 0, 0
-      ));
-      const weekStart = new Date(mondayTaipei.getTime() - TAIPEI_OFFSET);
-      const sundayTaipei = new Date(Date.UTC(
-        taipeiDate.getUTCFullYear(), taipeiDate.getUTCMonth(), taipeiDate.getUTCDate() - diffToMonday + 6, 23, 59, 59, 999
-      ));
-      const weekEnd = new Date(sundayTaipei.getTime() - TAIPEI_OFFSET);
 
       const entries = await storage.getWorkoutEntries();
 
@@ -49,6 +41,10 @@ export function registerPublicRoutes(app: Express) {
         const d = new Date(e.date);
         return d >= weekStart && d <= weekEnd;
       });
+      // 過去的週若有手動記錄，代表使用者自己定案了：不刪、不覆蓋
+      if (week.isPast && manualEntries.length > 0) {
+        return res.json({ success: true, skipped: "manual", weekStart: week.weekStart });
+      }
       for (const manual of manualEntries) {
         await storage.deleteWorkoutEntry(manual.id);
       }
@@ -70,9 +66,9 @@ export function registerPublicRoutes(app: Express) {
 
       const saved = existingAuto
         ? await storage.updateWorkoutEntry(existingAuto.id, payload)
-        : await storage.createWorkoutEntry(payload);
+        : await storage.createWorkoutEntry({ ...payload, date: week.entryDate.toISOString() });
 
-      res.json({ success: true, entry: saved, dailyAverageSteps, daysAvailable });
+      res.json({ success: true, entry: saved, weekStart: week.weekStart, dailyAverageSteps, daysAvailable });
     } catch (error) {
       console.error("步數自動同步失敗:", error);
       res.status(500).json({ error: "步數自動同步失敗" });

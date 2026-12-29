@@ -6,6 +6,15 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v5.2",
+    date: "2026-12-29",
+    title: "步數自動同步可以補算上一週",
+    items: [
+      "以前每週的最後一次同步停在週日凌晨，週日的步數沒算到；現在週一會把上一週七天補算完整",
+      "過去的週如果有手動輸入的步數，自動同步不會覆蓋",
+    ],
+  },
+  {
     version: "v5.1",
     date: "2026-12-26",
     title: "公開摘要新增近 60 天各部位訓練紀錄",
