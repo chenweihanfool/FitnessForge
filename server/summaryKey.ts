@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import type { Request, Response, NextFunction } from "express";
 
-// /api/public/summary 的存取金鑰：環境變數 SUMMARY_API_KEY 有設，就要求請求帶
+// /api/public/summary 與 /api/public/life-score 的存取金鑰：環境變數 SUMMARY_API_KEY 有設，就要求請求帶
 // `x-summary-key`（或 `Authorization: Bearer`）且相符；沒設則維持舊行為並在啟動時
 // 警告——讓「先部署程式、後設金鑰」的順序不會中斷 Aiportal 的拉取。
 export function summaryKeyGuard(req: Request, res: Response, next: NextFunction) {
@@ -16,5 +16,5 @@ export function summaryKeyGuard(req: Request, res: Response, next: NextFunction)
 }
 
 if (!process.env.SUMMARY_API_KEY) {
-  console.warn("[summary] SUMMARY_API_KEY 未設定：/api/public/summary 目前不需要金鑰");
+  console.warn("[summary] SUMMARY_API_KEY 未設定：/api/public/summary、/api/public/life-score 目前不需要金鑰");
 }

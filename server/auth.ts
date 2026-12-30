@@ -121,16 +121,12 @@ export function createSession() {
       pruneSessionInterval: 60 * 60,
     }),
     cookie: {
-      // Deliberately NOT `NODE_ENV === "production"` -- see pf-cwh's
-      // project_pf_cwh_migration memory for the full writeup. In short:
-      // express-session only sets Set-Cookie when it believes the request is
-      // HTTPS (via req.secure, which depends on Apache forwarding
-      // X-Forwarded-Proto). This domain's Apache vhost doesn't forward that
-      // header, so `secure: true` causes Set-Cookie to be silently dropped.
-      // Flip back once Apache adds `RequestHeader set X-Forwarded-Proto
-      // "https"` (mod_headers). Low real-world risk meanwhile: the app is
-      // only bound to 127.0.0.1 and only reachable via Apache's HTTPS proxy.
-      secure: false,
+      // Follows PUBLIC_BASE_URL: https deployments get a Secure cookie, local
+      // http development does not. express-session only sends a Secure cookie
+      // when req.secure is true, i.e. the reverse proxy must forward
+      // X-Forwarded-Proto: https (Caddy does by default; "trust proxy" is set
+      // in server/index.ts). Without that header login fails silently.
+      secure: getPublicBaseUrl().startsWith("https://"),
       httpOnly: true,
       maxAge: THIRTY_DAYS_MS,
       sameSite: "lax",
