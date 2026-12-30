@@ -6,6 +6,15 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v5.2.1",
+    date: "2026-12-30",
+    title: "加強資料與登入保護",
+    items: [
+      "運動統計摘要（life-score）以前不用登入就看得到，現在要有金鑰才能讀",
+      "登入 cookie 加上 Secure 標記，只會經由加密連線傳送",
+    ],
+  },
+  {
     version: "v5.2",
     date: "2026-12-29",
     title: "步數自動同步可以補算上一週",

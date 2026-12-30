@@ -75,10 +75,10 @@ export function registerPublicRoutes(app: Express) {
     }
   });
 
-  // ── Public life-score endpoint (no auth) ──────────────────────────────────
+  // ── Life-score endpoint (x-summary-key) ──────────────────────────────────
   // Returns aggregate workout metrics for the Life Integration System.
   // Called nightly by local Claude to compute the unified life score.
-  app.get('/api/public/life-score', async (_req, res) => {
+  app.get('/api/public/life-score', summaryKeyGuard, async (_req, res) => {
     try {
       const summary = await storage.getPublicLifeScore();
       res.json({ ...summary, timestamp: new Date().toISOString() });
