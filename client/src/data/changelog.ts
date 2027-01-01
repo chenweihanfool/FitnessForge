@@ -6,6 +6,14 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v5.2.2",
+    date: "2027-01-01",
+    title: "跟練時重量改成每按一次增減 1 公斤",
+    items: [
+      "整場跟練與單一動作跟練的外加負重，按＋或－原本一次 2.5 公斤，現在一次 1 公斤",
+    ],
+  },
+  {
     version: "v5.2.1",
     date: "2026-12-30",
     title: "加強資料與登入保護",
