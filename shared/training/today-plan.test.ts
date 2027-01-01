@@ -17,11 +17,11 @@ const run = (exs: TodayExercise[], es: TodayEntry[], zone: Parameters<typeof com
   computeTodayPlan(exs, es, computeRecoveryOverview(exs, es, NOW), zone, NOW);
 const one = (o: Partial<TodayExercise>, es: TodayEntry[], zone?: Parameters<typeof computeTodayPlan>[3]) => run([ex("a", { muscleChest: 100, ...o })], es, zone).catalog[0];
 
-test("連續兩次做到：有外加負重就加 2.5 kg，動作強度不變", () => {
+test("連續兩次做到：有外加負重就加 1 kg，動作強度不變", () => {
   const p = one({}, [entry("a", 9), entry("a", 6)]);
   assert.equal(p.advice.kind, "up");
   assert.equal(p.base, 60);
-  assert.deepEqual(p.sets, [1, 2, 3].map(() => ({ weight: 12.5, reps: 8 })));
+  assert.deepEqual(p.sets, [1, 2, 3].map(() => ({ weight: 11, reps: 8 })));
 });
 test("徒手加 1 下、計秒加 5 秒", () => {
   const bare = { weightFactor: 60, loadKg: null };
@@ -40,7 +40,7 @@ test("上次提早收掉：組數補回前一次的，不會越練越少", () =>
 test("隔太久先減量；負荷偏高不加", () => {
   const at = (kg: number) => one({}, [33, 30].map((d) => entry("a", d, { loadKg: kg, weightFactor: 60 + kg })));
   assert.equal(at(20).advice.kind, "ease");
-  assert.deepEqual(at(20).sets[0], { weight: 17.5, reps: 8 });
+  assert.deepEqual(at(20).sets[0], { weight: 18, reps: 8 });
   assert.deepEqual(at(5).sets[0], { weight: 5, reps: 7 }, "太輕減不動一格：改少 1 下，不會減半");
   const hold = one({}, [entry("a", 9), entry("a", 6)], "caution");
   assert.equal(hold.advice.kind, "hold");

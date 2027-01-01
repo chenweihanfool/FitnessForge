@@ -17,7 +17,7 @@ const MAX_WHEN_DANGER = 2;
 const FILL_TO = 3;
 /** 超過這麼多天沒練，先減量再開始 */
 export const LAYOFF_DAYS = 21;
-const WEIGHT_STEP = 2.5;
+const WEIGHT_STEP = 1;
 /** 這兩個有氧項目的「組數」欄位存的是公里數（見 shared/baseline.ts） */
 const DISTANCE_EXERCISES = ["跑步", "跑步機負重"];
 
@@ -183,7 +183,7 @@ export function buildPlanItem(
 
   const loaded = sets.some((s) => s.weight > 0);
   const addReps = (n: number) => sets.map((s) => ({ ...s, reps: Math.max(1, s.reps + n) }));
-  // 減約 10%，取最接近的 2.5 kg 倍數；重量太輕、減不動一格的就維持原重量（只會往下，不會變 0 或變重）
+  // 減約 10%，取最接近的 整數公斤；重量太輕、減不動一格的就維持原重量（只會往下，不會變 0 或變重）
   const lighter = sets.map((s) => {
     const w = Math.round((s.weight * 0.9) / WEIGHT_STEP) * WEIGHT_STEP;
     return { ...s, weight: w > 0 && w < s.weight ? w : s.weight };

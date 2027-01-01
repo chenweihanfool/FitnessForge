@@ -6,6 +6,15 @@ export interface ChangelogEntry {
 }
 export const changelog: ChangelogEntry[] = [
   {
+    version: "v5.2.3",
+    date: "2027-01-01",
+    title: "系統建議的重量也改以 1 公斤為單位",
+    items: [
+      "同樣份量連續兩次做到時，建議加重從 2.5 公斤改成 1 公斤",
+      "建議減重（隔太久沒練、停滯時）一樣減約 10%，改取整數公斤，不再取 2.5 公斤的倍數",
+    ],
+  },
+  {
     version: "v5.2.2",
     date: "2027-01-01",
     title: "跟練時重量改成每按一次增減 1 公斤",
