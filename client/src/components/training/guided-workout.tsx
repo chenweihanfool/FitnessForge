@@ -153,8 +153,8 @@ export function GuidedWorkout({ exerciseName, unit, plan, suggestNext, onClose }
               value={String(set.weight)}
               unit="kg"
               testId="guided-weight"
-              onMinus={() => setSession((s) => adjustCurrent(s, "weight", -2.5))}
-              onPlus={() => setSession((s) => adjustCurrent(s, "weight", 2.5))}
+              onMinus={() => setSession((s) => adjustCurrent(s, "weight", -1))}
+              onPlus={() => setSession((s) => adjustCurrent(s, "weight", 1))}
             />
             <Stepper
               label={timed ? "目標秒數" : "次數"}

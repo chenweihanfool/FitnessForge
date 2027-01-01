@@ -246,7 +246,7 @@ function Working({ session, passed, live }: PartProps) {
         {ready ? (
           <div className={`f-pair ${plan.mode === "sets" ? "one" : ""}`}>
             {plan.mode !== "sets" && (
-              <Dial label={distance ? "距離" : "外加負重"} value={set.weight} unit={distance ? "公里" : "kg"} step={distance ? 0.5 : 2.5} canAdjust onStep={(d) => update((g) => adjustFromCurrent(g, "weight", d))} testId="workout-weight" />
+              <Dial label={distance ? "距離" : "外加負重"} value={set.weight} unit={distance ? "公里" : "kg"} step={distance ? 0.5 : 1} canAdjust onStep={(d) => update((g) => adjustFromCurrent(g, "weight", d))} testId="workout-weight" />
             )}
             <Dial label={timed ? "目標秒數" : distance ? "時間" : "次數"} value={set.target} unit={unit} step={timed ? 5 : 1} canAdjust onStep={(d) => update((g) => adjustFromCurrent(g, "target", d))} testId="workout-reps" />
           </div>
